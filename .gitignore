@@ -1,4 +1,6 @@
 # --- Project-specific ---
+# Take-home brief: kept locally, not published with the code.
+02-ai-engineer-brief*.md
 # Secrets: only .env.example (names, no values) is committed.
 .env
 data/

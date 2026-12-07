@@ -148,14 +148,6 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
 - On a shared live server, reviewers share one database, so booking IDs keep increasing. The reset command restores the seed.
 - In LangGraph Studio, pass `confirm_hash` explicitly (or `null`) on every run. The app always does.
 
-## Time spent
-
-The brief's timebox is 4 hours.
-
-| Part | Hours |
-|---|---|
-| _TODO (Rozi): fill in actual time_ | |
-
 ## AI and library attribution
 
 - **AI assistance:** most of the code, tests and docs were written with Claude Code (Anthropic) as a pair programmer. Rozi drove the design decisions, reviewed the work and ran it. The design history is in `docs/architecture.md` §19.

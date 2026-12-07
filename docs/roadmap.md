@@ -111,7 +111,7 @@ How to use it each session: *"Read docs/roadmap.md and do the next unchecked tas
 ## Milestone 9: Submission
 - [x] README: setup, seed/reset, test and eval commands (live link: after M8)
 - [x] README: implemented vs unfinished, trade-offs (real LLM vs fake model), known limitations, AI/library attribution
-- [ ] (Rozi) README: actual time spent
+- [x] ~~(Rozi) README: actual time spent~~ dropped: the deadline was agreed with the interviewer (results by the next morning)
 - [x] `docs/voice-design-note.md` (≤ 1 page: STT/TTS, interruption, human takeover, latency budget, cost, what the eval cannot show)
 - [x] `docs/demo-transcript.md`: sample requests and outputs
 - [x] Final check: no secrets in git, `uv.lock` committed, `.env.example` has placeholders only, all unit tests pass (repeat after M8)
