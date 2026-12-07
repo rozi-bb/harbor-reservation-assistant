@@ -109,11 +109,12 @@ How to use it each session: *"Read docs/roadmap.md and do the next unchecked tas
 - [ ] (Rozi) Server `.env` with `LANGSMITH_TRACING=false`; start the service; open the link and try case 1
 
 ## Milestone 9: Submission
-- [ ] README: setup, seed/reset, test and eval commands, live link
-- [ ] README: actual time spent, implemented vs unfinished, trade-offs (real LLM vs fake model), known limitations, AI/library attribution
-- [ ] `docs/voice-design-note.md` (≤ 1 page: STT/TTS, interruption, human takeover, latency budget, cost, what the eval cannot show)
-- [ ] `docs/demo-transcript.md`: sample requests and outputs
-- [ ] Final check: no secrets in git, `uv.lock` committed, `.env.example` has placeholders only, all unit tests pass
+- [x] README: setup, seed/reset, test and eval commands (live link: after M8)
+- [x] README: implemented vs unfinished, trade-offs (real LLM vs fake model), known limitations, AI/library attribution
+- [ ] (Rozi) README: actual time spent
+- [x] `docs/voice-design-note.md` (≤ 1 page: STT/TTS, interruption, human takeover, latency budget, cost, what the eval cannot show)
+- [x] `docs/demo-transcript.md`: sample requests and outputs
+- [x] Final check: no secrets in git, `uv.lock` committed, `.env.example` has placeholders only, all unit tests pass (repeat after M8)
 
 ## Canvas steps not used here
 | Canvas step | Why |
