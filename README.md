@@ -2,7 +2,7 @@
 
 A controlled reservation assistant for the AI Engineer take-home (`02-ai-engineer-brief.md`). It answers venue-policy questions with verified document citations and books a synthetic table only after the guest confirms the exact offer. Every safety rule is enforced in code, not in the model.
 
-- **Live demo:** _TODO (M8): link after deployment on Rozi's server_
+- **Live demo:** https://rozi.tail7d5bfc.ts.net:10000/reservation (pick `token-A` or `token-B` in the settings panel; no setup or key needed)
 - **Demo transcript:** [`docs/demo-transcript.md`](docs/demo-transcript.md)
 - **Design note (voice and deployment):** [`docs/voice-design-note.md`](docs/voice-design-note.md)
 - **Design:** [`docs/architecture.md`](docs/architecture.md) · **Product:** [`docs/prd.md`](docs/prd.md) · **Plan:** [`docs/roadmap.md`](docs/roadmap.md)
@@ -106,7 +106,7 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
 | Eval runner with inputs, assertions, outcomes, pass/fail, local time and tool-call counts | ✅ |
 | Voice/deployment design note | ✅ |
 | Deterministic fake model; tests without an API key | ⚠️ Deliberately replaced by a real LLM (see trade-offs). Unit tests run offline with a fake agent; the eval needs a key |
-| Live deployment | ⏳ M8, not done yet |
+| Live deployment | ✅ Rozi's server via Tailscale Funnel ([`deploy/README.md`](deploy/README.md)) |
 | Cancel or change an existing booking | ❌ out of scope (PRD §5) |
 
 ## Key trade-offs
@@ -178,4 +178,5 @@ src/agent/evals/           eval cases and runner
 tests/unit_tests/          offline tests (fake agent)
 tests/integration_tests/   real-LLM tests
 docs/                      PRD, architecture, roadmap, voice note, demo transcript
+deploy/                    systemd unit and server setup/release steps
 ```

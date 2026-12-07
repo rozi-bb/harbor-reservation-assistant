@@ -1,0 +1,20 @@
+# systemd USER unit: runs the Chainlit app on 127.0.0.1:8020 under /reservation.
+# Install: see deploy/README.md (no sudo needed; the user has lingering enabled).
+
+[Unit]
+Description=Harbor Reservation Assistant (Chainlit)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/active/harbor-reservation-assistant
+# Unit values win over .env (load_dotenv does not override), so tracing stays off
+# even if the server .env says otherwise: traces would contain full conversations.
+Environment=LANGSMITH_TRACING=false
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/.local/bin/uv run --frozen --no-dev chainlit run app.py --host 127.0.0.1 --port 8020 --root-path /reservation --headless
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

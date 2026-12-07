@@ -102,11 +102,11 @@ How to use it each session: *"Read docs/roadmap.md and do the next unchecked tas
 - [x] Walk the chatbot checklist (answer quality, unknowns, memory, security) and fix what fails (fix: out-of-scope booking requests now go to the code gate and get `rejected`)
 
 ## Milestone 8: Deploy on Rozi's server
-- [ ] (Rozi) Separate production DeepSeek key with a small prepaid balance
-- [ ] `deploy/reservation-assistant.service`: systemd unit running Chainlit on 127.0.0.1:8000 [§18]
-- [ ] `deploy/Caddyfile` (or the proxy Rozi already uses): HTTPS for Rozi's domain
-- [ ] `deploy/README.md`: server setup and release steps (pull, `uv sync --frozen`, reset, restart)
-- [ ] (Rozi) Server `.env` with `LANGSMITH_TRACING=false`; start the service; open the link and try case 1
+- [x] (Rozi) Separate production DeepSeek key with a small prepaid balance
+- [x] `deploy/reservation-assistant.service`: systemd user unit running Chainlit on 127.0.0.1:8020, root path `/reservation` [§18]
+- [x] HTTPS: Tailscale Funnel (port 10000, path `/reservation`) instead of Caddy + domain; the server is behind NAT with no sudo
+- [x] `deploy/README.md`: server setup and release steps (pull, `uv sync --frozen`, reset, restart)
+- [x] (Rozi) Server `.env` with `LANGSMITH_TRACING=false`; start the service; open the link and try case 1
 
 ## Milestone 9: Submission
 - [x] README: setup, seed/reset, test and eval commands (live link: after M8)

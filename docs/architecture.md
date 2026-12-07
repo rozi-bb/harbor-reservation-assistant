@@ -312,7 +312,8 @@ src/agent/
 
 ## 18. Deployment (Rozi's server)
 
-- Same code, `uv sync --frozen`, then `uv run chainlit run app.py --host 127.0.0.1 --port 8000` as a systemd service behind an HTTPS reverse proxy on Rozi's domain.
+- Same code, `uv sync --frozen --no-dev`, then `chainlit run app.py --host 127.0.0.1 --port 8020 --root-path /reservation` as a systemd **user** service (no sudo on the server).
+- The server is on a home network behind NAT, so HTTPS comes from **Tailscale Funnel** (public `*.ts.net` URL, port 10000, path `/reservation`) instead of a domain + reverse proxy. Steps: `deploy/README.md`.
 - The server has its own `.env` with a separate DeepSeek key and a small prepaid balance; `LANGSMITH_TRACING=false`.
 - SQLite files live in `data/` on the server. No backup (synthetic data); the reset command is the recovery.
 - Reviewers only need the link: pick `token-A` or `token-B`, type a `sessionId`, chat. The demo fault setting lets them try the unknown-write path.
