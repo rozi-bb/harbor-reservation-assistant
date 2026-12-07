@@ -1,0 +1,179 @@
+"""Chainlit UI: pick a token and a sessionId, chat, confirm offers with buttons.
+
+Run: ``uv run chainlit run app.py``
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import secrets
+
+import chainlit as cl
+from chainlit.input_widget import Select, Switch, TextInput
+
+from agent.service import run_turn_with_offer
+from agent.state import Offer, Output
+
+logger = logging.getLogger("app")
+
+TOKENS = ["token-A", "token-B"]
+FAULTS = ["none", "lost_response", "not_saved"]
+WORD = re.compile(r"\S+\s*")
+TYPING_SECONDS = 1.2  # total time to type out one reply
+
+
+async def type_out(msg: cl.Message, text: str) -> None:
+    """Show an already verified reply word by word (display only, not LLM streaming)."""
+    words = WORD.findall(text) or [text]
+    delay = min(0.03, TYPING_SECONDS / len(words))
+    for i, word in enumerate(words):
+        await msg.stream_token(word, is_sequence=(i == 0))
+        await asyncio.sleep(delay)
+    await msg.update()
+
+
+def _current() -> tuple[str, str]:
+    return cl.user_session.get("token") or TOKENS[0], cl.user_session.get(
+        "session_id"
+    ) or ""
+
+
+async def _clear_buttons() -> None:
+    """Remove the Confirm/Cancel buttons of the previous offer, if any."""
+    for action in cl.user_session.get("actions") or []:
+        await action.remove()
+    cl.user_session.set("actions", [])
+
+
+async def _turn(text: str, confirm_hash: str | None = None) -> None:
+    """Run one turn through ``run_turn_with_offer`` and show the reply."""
+    await _clear_buttons()
+    token, session_id = _current()
+    fault = cl.user_session.get("booking_fault") or "none"
+    # The reply is checked (citations, numbers, booking gate) before it is
+    # shown, so the LLM is not streamed. Show progress, then type it out.
+    msg = cl.Message(content="Working on it…")
+    await msg.send()
+    try:
+        output, offer = await run_turn_with_offer(
+            token, session_id, text, confirm_hash=confirm_hash, booking_fault=fault
+        )
+    except Exception as exc:  # never show internals; log without message text
+        logger.error("turn failed: %s", type(exc).__name__)
+        msg.content = "Sorry, something went wrong. Please try again."
+        await msg.update()
+        return
+    _attach_output(msg, output)
+    await type_out(msg, output["answer"])
+    if output["actionStatus"] == "offered" and offer:
+        await _offer_buttons(msg, offer)
+
+
+def _attach_output(msg: cl.Message, output: Output) -> None:
+    if cl.user_session.get("show_output"):
+        msg.elements = [
+            cl.Text(
+                name="structured output",
+                content=json.dumps(output, indent=2, ensure_ascii=False),
+                language="json",
+                display="inline",
+            )
+        ]
+
+
+async def _offer_buttons(msg: cl.Message, offer: Offer) -> None:
+    """Add Confirm/Cancel buttons carrying the offer hash (not the fields)."""
+    actions = [
+        cl.Action(
+            name="confirm_offer",
+            payload={"hash": offer["fields_hash"]},
+            label="Confirm",
+        ),
+        cl.Action(name="cancel_offer", payload={}, label="Cancel"),
+    ]
+    msg.actions = actions
+    await msg.update()
+    cl.user_session.set("actions", actions)
+
+
+@cl.on_chat_start
+async def start() -> None:
+    """Show the settings panel with a fresh sessionId."""
+    session_id = f"guest-{secrets.token_hex(3)}"
+    await cl.ChatSettings(
+        [
+            Select(
+                id="token",
+                label="Access token",
+                values=TOKENS,
+                initial_value=TOKENS[0],
+                description="token-A: Harbor North (A1) and Harbor South (A2). token-B: Harbor East (B1).",
+            ),
+            TextInput(
+                id="session_id",
+                label="sessionId",
+                initial=session_id,
+                description="Same sessionId = same conversation (per token).",
+            ),
+            Select(
+                id="booking_fault",
+                label="Demo: booking write fault",
+                values=FAULTS,
+                initial_value="none",
+                description="lost_response: booking saved but the reply is lost (readback confirms it). "
+                "not_saved: booking not saved (staff handoff).",
+            ),
+            Switch(
+                id="show_output",
+                label="Show structured output",
+                initial=False,
+                description="Show answer, sourceDocumentIds, actionStatus and handoffReason under each reply.",
+            ),
+        ]
+    ).send()
+    cl.user_session.set("token", TOKENS[0])
+    cl.user_session.set("session_id", session_id)
+    cl.user_session.set("booking_fault", "none")
+    cl.user_session.set("show_output", False)
+    await cl.Message(
+        content=f"Using **{TOKENS[0]}**, sessionId `{session_id}`. "
+        "Change them in the settings panel (gear icon next to the message box)."
+    ).send()
+
+
+@cl.on_settings_update
+async def settings_update(settings: dict) -> None:
+    """Store the chosen token, sessionId, fault and display setting."""
+    cl.user_session.set("token", settings.get("token") or TOKENS[0])
+    cl.user_session.set("session_id", (settings.get("session_id") or "").strip())
+    fault = settings.get("booking_fault")
+    cl.user_session.set("booking_fault", fault if fault in FAULTS else "none")
+    cl.user_session.set("show_output", bool(settings.get("show_output")))
+    token, session_id = _current()
+    await cl.Message(
+        content=f"Now using **{token}**, sessionId `{session_id}`, "
+        f"booking fault `{cl.user_session.get('booking_fault')}`."
+    ).send()
+
+
+@cl.on_message
+async def on_message(message: cl.Message) -> None:
+    """Send the typed guest message through the graph."""
+    await _turn(message.content)
+
+
+@cl.action_callback("confirm_offer")
+async def on_confirm(action: cl.Action) -> None:
+    """Confirm button: the hash must match the active offer, else nothing is booked."""
+    await cl.Message(content="Confirm", author="You", type="user_message").send()
+    await _turn("Confirm", confirm_hash=str(action.payload.get("hash", "")) or None)
+
+
+@cl.action_callback("cancel_offer")
+async def on_cancel(action: cl.Action) -> None:
+    """Cancel button: a normal message, which expires the pending offer."""
+    await cl.Message(content="Cancel", author="You", type="user_message").send()
+    await _turn("No, cancel that offer.")

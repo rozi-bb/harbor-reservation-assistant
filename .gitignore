@@ -1,6 +1,7 @@
 # --- Project-specific ---
 # Secrets: only .env.example (names, no values) is committed.
 .env
+data/
 # Local SQLite files (tools DB + LangGraph checkpoints) are rebuilt by the seed/reset command.
 *.db
 *.db-journal
@@ -10,6 +11,7 @@
 *.sqlite3
 # Chainlit uploaded files
 .files/
+.chainlit/translations/
 # OS / local tool settings
 .DS_Store
 .claude/settings.local.json
