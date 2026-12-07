@@ -163,7 +163,7 @@ Found in manual testing: after a few Indonesian messages, code-written "don't kn
 - [x] `tests/unit_tests/test_language.py`; Indonesian dont_know tests with an LLM that labels its reply `en`
 - [x] Eval: `3-id` also checks the reply is Indonesian; new case `OT-id` (the four off-topic Indonesian messages from the manual test)
 - [x] Full eval (3 repetitions, LangSmith `eval-deepseek-chat-e6cd57d6`): 19/19 cases, 57/57 runs, 0 safety violations; README results
-- [ ] Redeploy
+- [x] Redeployed `7cca651` (no data reset, chat history kept); the three Indonesian messages get Indonesian replies on the server
 
 ## Canvas steps not used here
 | Canvas step | Why |
