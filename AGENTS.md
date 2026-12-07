@@ -13,7 +13,7 @@ Brief: `02-ai-engineer-brief.md` · Product: `docs/prd.md` · Design: `docs/arch
 - Eval:               `uv run python -m agent.evals.runner` (real DeepSeek; `--cases 1,5,10b` to pick cases)
 - Full eval:          `uv run python -m agent.evals.runner --repeat 3` (results in `data/eval-results.json`)
 - LangSmith eval:     `uv run python -m agent.evals.runner --repeat 3 --langsmith` (same cases as a LangSmith experiment; needs `LANGSMITH_API_KEY`)
-- Seed/reset data:    `uv run python -m agent.store reset` (deletes `data/app.db` + `data/checkpoints.db`, seeds `slot-1`)
+- Seed/reset data:    `uv run python -m agent.store reset` (deletes `data/app.db`, `data/checkpoints.db` and the chat history `data/chainlit.db`, seeds `slot-1`)
 - Chainlit UI:        `uv run chainlit run app.py` (http://localhost:8000; log in as `guest-a` or `guest-b`, passwords in `.env`)
 
 When a task adds a new command (seed/reset, eval runner, Chainlit app), add it here in the same task.

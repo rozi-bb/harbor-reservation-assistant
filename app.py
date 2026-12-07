@@ -13,11 +13,13 @@ import asyncio
 import json
 import logging
 import re
-import secrets
+from typing import Any
 
 import chainlit as cl
 from chainlit.input_widget import Select, Switch, TextInput
+from chainlit.types import ThreadDict
 
+from agent import ui_history
 from agent.auth import account_for, login
 from agent.observability import configure_langsmith
 from agent.service import run_turn_with_offer
@@ -67,9 +69,14 @@ def _who() -> str:
 
 
 async def _clear_buttons() -> None:
-    """Remove the Confirm/Cancel buttons of the previous offer, if any."""
+    """Remove the Confirm/Cancel buttons of the previous offer, if any.
+
+    A chat resumed from the sidebar restores the session from saved metadata,
+    where the buttons are no longer ``cl.Action`` objects, so skip those.
+    """
     for action in cl.user_session.get("actions") or []:
-        await action.remove()
+        if isinstance(action, cl.Action):
+            await action.remove()
     cl.user_session.set("actions", [])
 
 
@@ -124,17 +131,22 @@ async def _offer_buttons(msg: cl.Message, offer: Offer) -> None:
     cl.user_session.set("actions", actions)
 
 
-@cl.on_chat_start
-async def start() -> None:
-    """Show the settings panel with a fresh sessionId."""
-    session_id = f"guest-{secrets.token_hex(3)}"
+@cl.data_layer
+def get_data_layer() -> Any:
+    """Return the chat-history data layer (``data/chainlit.db``); needs the login."""
+    return ui_history.data_layer()
+
+
+async def _send_settings(session_id: str) -> None:
+    """Show the settings panel and reset the per-chat settings."""
     await cl.ChatSettings(
         [
             TextInput(
                 id="session_id",
                 label="sessionId",
                 initial=session_id,
-                description="Same sessionId = same conversation (per tenant).",
+                description="Same sessionId = same conversation (per tenant). "
+                "Each chat in the sidebar keeps its own sessionId.",
             ),
             Select(
                 id="booking_fault",
@@ -152,14 +164,29 @@ async def start() -> None:
             ),
         ]
     ).send()
+    # Saved by Chainlit as thread metadata, so a resumed chat gets its sessionId back.
     cl.user_session.set("session_id", session_id)
     cl.user_session.set("booking_fault", "none")
     cl.user_session.set("show_output", False)
+    cl.user_session.set("actions", [])
+
+
+@cl.on_chat_start
+async def start() -> None:
+    """Start a new chat with a fresh sessionId (a new conversation for the agent)."""
+    session_id = ui_history.new_session_id()
+    await _send_settings(session_id)
     await cl.Message(
         content=f"Logged in as {_who()}, sessionId `{session_id}`. "
         "Change the sessionId in the settings panel (gear icon next to the "
         "message box). Log out and log in as the other guest to switch tenant."
     ).send()
+
+
+@cl.on_chat_resume
+async def resume(thread: ThreadDict) -> None:
+    """Continue a chat reopened from the sidebar with its own sessionId."""
+    await _send_settings(ui_history.session_id_from_thread(dict(thread)))
 
 
 @cl.on_settings_update

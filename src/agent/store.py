@@ -79,9 +79,12 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 def reset() -> None:
-    """Delete both SQLite files (with WAL side files) and recreate the seed."""
+    """Delete the SQLite files (with WAL side files) and recreate the seed.
+
+    Covers bookings/handoffs, the LangGraph checkpoints and the UI chat history.
+    """
     settings = get_settings()
-    for db in (settings.app_db, settings.checkpoint_db):
+    for db in (settings.app_db, settings.checkpoint_db, settings.data_dir / "chainlit.db"):
         for suffix in ("", "-wal", "-shm"):
             Path(f"{db}{suffix}").unlink(missing_ok=True)
     with connect():
@@ -239,4 +242,6 @@ if __name__ == "__main__":
     if sys.argv[1:] != ["reset"]:
         sys.exit("usage: python -m agent.store reset")
     reset()
-    sys.stdout.write(f"Reset done: {get_settings().data_dir}/ (slot-1 seeded)\n")
+    sys.stdout.write(
+        f"Reset done: {get_settings().data_dir}/ (slot-1 seeded, chat history cleared)\n"
+    )

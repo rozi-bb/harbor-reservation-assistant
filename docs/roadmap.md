@@ -143,6 +143,18 @@ Goal: the tenant comes from an authenticated login, not a token picked in the UI
 - [x] Server `.env`: `CHAINLIT_AUTH_SECRET` and demo passwords (generated on the server); redeployed; logins checked (both accounts 200; wrong, swapped and unknown 401)
 - [ ] (Rozi) Log in on the live link and try case 1; send the demo passwords to the reviewers
 
+## Milestone 12: Chat history sidebar
+Goal: the Chainlit sidebar lists the logged-in guest's conversations, and they survive a page refresh. One Chainlit thread = one `sessionId`, so reopening a thread also continues the agent's memory.
+- [x] (ask first) Add `sqlalchemy[asyncio]` (Chainlit's SQL data layer; `aiosqlite` is already installed; the extra brings `greenlet`)
+- [x] `ui_history.py`: SQLite file `data/chainlit.db`, create the Chainlit tables at start (idempotent), return the data layer
+- [x] `tests/unit_tests/test_ui_history.py` (tables created twice without error; threads stored per user; reset clears history)
+- [x] `app.py`: `@cl.data_layer`; new chat → new `sessionId` saved in the thread metadata; `@cl.on_chat_resume` restores it
+- [x] Resume tests in `test_ui_history.py` (resumed thread gets its own `sessionId`; missing or invalid metadata → a fresh one)
+- [x] `store.py`: the reset command also deletes `data/chainlit.db`
+- [x] Run locally: chat as `guest-a`, refresh, reopen the thread and confirm with `yes` (booked); `guest-b` sees no A thread and opening A's thread URL is refused (401); all unit tests pass (fixed: old buttons restored as `None` after resume)
+- [x] Docs: README (chat history, stored chat text, shared demo accounts), `chainlit.md`, `docs/architecture.md` §7/§14/§16, `deploy/README.md`
+- [ ] Redeploy; check the sidebar on the live link
+
 ## Canvas steps not used here
 | Canvas step | Why |
 |---|---|

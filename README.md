@@ -40,7 +40,7 @@ uv run python -m agent.store reset
 
 | What | Command |
 |---|---|
-| Seed / reset data (deletes `data/app.db` and `data/checkpoints.db`, seeds `slot-1`) | `uv run python -m agent.store reset` |
+| Seed / reset data (deletes `data/app.db`, `data/checkpoints.db` and the chat history `data/chainlit.db`, seeds `slot-1`) | `uv run python -m agent.store reset` |
 | Chat UI (http://localhost:8000) | `uv run chainlit run app.py` |
 | Unit tests (no network) | `uv run pytest -q tests/unit_tests` |
 | Integration tests (real DeepSeek) | `uv run pytest -q -m integration` |
@@ -51,7 +51,7 @@ uv run python -m agent.store reset
 | Lint | `uv run ruff check .` |
 | LangGraph Studio (dev only) | `uv run langgraph dev` |
 
-In the UI, the login decides the tenant: `guest-a` → `token-A` (venues A1, A2), `guest-b` → `token-B` (venue B1). The mapping stays on the server; the browser never sees a token. Locally, set `CHAINLIT_AUTH_SECRET` (`uv run chainlit create-secret`) and `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` in `.env`. The settings panel (gear icon) sets the `sessionId`, a demo write fault (`lost_response` / `not_saved`) and whether to show the structured output under each reply.
+In the UI, the login decides the tenant: `guest-a` → `token-A` (venues A1, A2), `guest-b` → `token-B` (venue B1). The mapping stays on the server; the browser never sees a token. Locally, set `CHAINLIT_AUTH_SECRET` (`uv run chainlit create-secret`) and `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` in `.env`. The sidebar on the left lists the logged-in guest's chats and keeps them across refreshes; each chat has its own `sessionId`, so reopening one continues the conversation. The settings panel (gear icon) sets the `sessionId`, a demo write fault (`lost_response` / `not_saved`) and whether to show the structured output under each reply.
 
 The eval prints the following for every case:
 - the inputs and the expected assertions;
@@ -102,7 +102,7 @@ Re-run on the same day as a LangSmith experiment (`--repeat 3 --langsmith`, expe
 
 > These are local synthetic measurements, not provider or production latency. They come from one machine calling the DeepSeek API over the internet, with no load. 54 runs is a small sample; the pass rate can differ on other days or models.
 
-Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover the gate with malicious proposals, the whole confirm path with both faults, the store, routing, citations, retrieval, tenant isolation, trace hygiene and limits. **4 integration tests** use the real LLM.
+Tests: **182 unit tests**, offline; the LLM is replaced by a fake. They cover the gate with malicious proposals, the whole confirm path with both faults, the store, routing, citations, retrieval, tenant isolation, trace hygiene and redaction, demo logins, chat history and limits. **4 integration tests** use the real LLM.
 
 ## Implemented vs unfinished
 
@@ -133,6 +133,7 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
 
   Chat replies and the UI's Confirm button share one path.
 - **Redacted LangSmith traces on the server instead of no traces.** The brief asks not to log raw conversations by default, but a live agent needs monitoring. The server keeps the trace structure and numbers (nodes, latency, errors, tokens) and drops every guest string. Debugging a live conversation is therefore not possible from LangSmith; it needs a local reproduction.
+- **Chat history in Chainlit's own SQLite data layer.** The sidebar needs a data layer; Chainlit's SQLAlchemy layer on a separate SQLite file is the smallest option for one server, and keeps UI history apart from bookings and agent checkpoints.
 - **Demo logins, not real accounts.** Two fixed accounts map to the synthetic tokens on the server, so the tenant comes from an authenticated session as the brief asks, without building sign-up or user management.
 - **Hand-written BM25 per sentence, no vector DB.** The KB has three short documents. With so few sentences, BM25's IDF is unstable, so unit tests pin the expected hits.
 - **Citation check + numeric check.** A real citation can still carry an invented number. Every time or number in a policy answer must appear in a cited sentence, the guest's messages or today's date.
@@ -161,6 +162,8 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
 - On a shared live server, reviewers share one database, so booking IDs keep increasing. The reset command restores the seed.
 - In LangGraph Studio, pass `confirm_hash` explicitly (or `null`) on every run. The app always does.
 - The demo passwords are shared with all reviewers, so anyone with them can use either tenant. This is a demo of tenant isolation, not access control for real guests.
+- The chat history belongs to the demo account, so reviewers who log in as the same guest see each other's chats. It stores the chat text on the server as application data (like the checkpoints); the reset command deletes it.
+- A reopened chat shows its earlier replies, but not the structured-output JSON or the Confirm/Cancel buttons of an old offer; typing `yes` still confirms a pending offer.
 
 ## AI and library attribution
 
@@ -170,7 +173,7 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
   - LangGraph and `langgraph-checkpoint-sqlite` (graph and checkpoints);
   - LangChain `create_agent`, middleware and `ToolStrategy`;
   - `langchain-deepseek` (`ChatDeepSeek`);
-  - Chainlit (UI);
+  - Chainlit (UI, including its SQLAlchemy data layer for chat history) and SQLAlchemy;
   - LangSmith SDK (tracing, dataset, `aevaluate` experiments, trace redaction);
   - `python-dotenv`;
   - pytest and Ruff.

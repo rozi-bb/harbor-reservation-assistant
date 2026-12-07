@@ -174,6 +174,8 @@ class Output(TypedDict):
 
 **UI login (Chainlit).** Reviewers log in with a demo account; `auth.login(username, password)` checks the password from `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` (constant-time compare) and returns the account. `guest-a` maps to `token-A` and `guest-b` to `token-B` on the server: the browser only holds the signed Chainlit session (`CHAINLIT_AUTH_SECRET`) with the username, never the token. Each turn maps the logged-in username back to its token with `auth.account_for` and calls `run_turn`. The `sessionId` stays a free setting so PRD case 11 (another tenant reusing a `sessionId`) can still be tried. The eval and tests call `run_turn` with tokens directly.
 
+**UI chat history (sidebar).** `ui_history.data_layer()` gives Chainlit its SQLAlchemy data layer on `data/chainlit.db` (tables created at start if missing). Chainlit then lists the logged-in user's threads in the sidebar and keeps them across refreshes; it shows only threads owned by that user. Each Chainlit thread is one `sessionId`: a new chat gets a fresh one, and `on_chat_resume` restores it from the thread metadata (a missing or malformed value gets a fresh one), so a reopened chat also continues the agent's memory. The file stores the chat text the guest sees as application data, not as a log or trace; the reset command deletes it. Elements (the structured-output JSON) are not stored, because no file storage is configured.
+
 Inside the graph, `check_token` resolves the token from the runtime context again (so the graph is safe when called from Studio too) and writes `tenant_id` and `venue_ids` for this turn.
 
 ## 8. Entry routing (`check_token`)
@@ -268,7 +270,7 @@ handoffs (handoff_id TEXT PRIMARY KEY, tenant_id TEXT, request_id TEXT UNIQUE,
 
 - The fault comes from the runtime context (eval case or the UI's demo setting), never from chat text.
 - Bookings and handoffs carry `tenant_id`; lookups filter by it.
-- Seed/reset: one command deletes both SQLite files, recreates the schema and seeds `slot-1`.
+- Seed/reset: one command deletes `app.db`, `checkpoints.db` and the UI chat history (`chainlit.db`), recreates the schema and seeds `slot-1`.
 - WAL mode is on so a few concurrent reviewers do not block each other.
 
 ## 15. Time, tracing, errors
@@ -302,6 +304,7 @@ src/agent/
   graph.py             build_graph(checkpointer); `graph` for Studio
   trace.py             minimal trace events
   observability.py     LangSmith redaction for the server (LANGSMITH_REDACT)
+  ui_history.py        Chainlit chat history: SQLite schema + data layer, sessionId per thread
   service.py           run_turn(): auth, limits, thread id, invoke, Output
   evals/cases.py       eval cases (PRD §15)
   evals/runner.py      eval runner and report

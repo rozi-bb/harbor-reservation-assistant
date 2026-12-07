@@ -8,7 +8,7 @@ Live URL: **https://rozi.tail7d5bfc.ts.net:10000/reservation**
 | App | Chainlit on `127.0.0.1:8020`, root path `/reservation`, run by a systemd **user** unit (no sudo) |
 | Public HTTPS | Tailscale Funnel, port 10000, path `/reservation` (port 10000 `/` belongs to another app) |
 | Code | `~/projects/active/harbor-reservation-assistant` (clone of the private GitHub repo) |
-| Data | SQLite in `data/` there; synthetic, no backup; the reset command is the recovery |
+| Data | SQLite in `data/` there: `app.db` (bookings), `checkpoints.db` (agent memory), `chainlit.db` (UI chat history); synthetic, no backup; the reset command clears all three |
 | Secrets | `.env` there (mode 600), never committed: DeepSeek key (separate, small prepaid balance), LangSmith key, `CHAINLIT_AUTH_SECRET`, demo passwords |
 | Login | `guest-a` → tenant A, `guest-b` → tenant B; passwords from `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` |
 | Monitoring | LangSmith project `reservation-assistant-prod`, **redacted** (`LANGSMITH_REDACT=true`, forced by the unit file): node tree, timings, errors and token counts, no guest text |

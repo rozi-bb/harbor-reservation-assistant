@@ -6,7 +6,7 @@ A small reservation assistant for the Harbor restaurants. It replies in English 
 1. **Log in** with a demo account (passwords come with the submission). The login decides the tenant:
    - `guest-a`: tenant A, venues Harbor North (A1) and Harbor South (A2)
    - `guest-b`: tenant B, venue Harbor East (B1)
-2. To switch tenant, log out (avatar, top right) and log in as the other guest.
+2. To switch tenant, log out (avatar, top right) and log in as the other guest. The sidebar (top-left icon) lists your chats; they stay after a refresh, and reopening one continues it. The pencil icon starts a new chat.
 3. Open the settings panel (gear icon next to the message box) to keep or change the **sessionId**. The same sessionId continues the same conversation for that tenant. The same sessionId under the other tenant is a separate conversation.
 4. Optional: **Demo: booking write fault** simulates a lost reply (`lost_response`: the booking is saved, readback confirms it) or a failed write (`not_saved`: staff handoff, never reported as booked).
 5. Ask a question. Replies are plain chat. Turn on **Show structured output** in the settings panel to see `answer`, `sourceDocumentIds`, `actionStatus` and `handoffReason` under each reply.
