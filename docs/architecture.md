@@ -188,7 +188,7 @@ Inside the graph, `check_token` resolves the token from the runtime context agai
 ## 9. The agent
 
 - **Factory:** `create_agent(model=ChatDeepSeek(model=DEEPSEEK_MODEL, temperature=0, timeout=30, max_retries=1), tools=[search_policy, propose_booking], response_format=ToolStrategy(AgentReply), middleware=[system_prompt, require_tool_call, tool_guard], context_schema=AgentContext, checkpointer=False)`.
-  - `DEEPSEEK_MODEL` defaults to `deepseek-flash` (`deepseek-chat` is a legacy alias of the same model).
+  - `DEEPSEEK_MODEL` defaults to `deepseek-flash` (thinking mode; the live server uses it). The eval in the README ran with `deepseek-chat` (non-thinking), set in the local `.env`.
   - `system_prompt` is a `dynamic_prompt` middleware that builds the prompt from `AgentContext` (venues, today).
   - `checkpointer=False`: the inner loop (tool calls, retrieved text) is never written to `checkpoints.db`.
   - One agent instance per event loop, because the DeepSeek HTTP client is bound to the loop it first ran on.
