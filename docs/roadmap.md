@@ -153,7 +153,8 @@ Goal: the Chainlit sidebar lists the logged-in guest's conversations, and they s
 - [x] `store.py`: the reset command also deletes `data/chainlit.db`
 - [x] Run locally: chat as `guest-a`, refresh, reopen the thread and confirm with `yes` (booked); `guest-b` sees no A thread and opening A's thread URL is refused (401); all unit tests pass (fixed: old buttons restored as `None` after resume)
 - [x] Docs: README (chat history, stored chat text, shared demo accounts), `chainlit.md`, `docs/architecture.md` §7/§14/§16, `deploy/README.md`
-- [ ] Redeploy; check the sidebar on the live link
+- [x] Redeployed `cfc6aec`; on the server: health 200, `chainlit.db` created, login 200, thread list 200
+- [ ] (Rozi) Open the live link, chat, refresh, and check the sidebar
 
 ## Canvas steps not used here
 | Canvas step | Why |
