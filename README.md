@@ -72,7 +72,7 @@ It also writes everything to `data/eval-results.json`. Each run of a case uses f
 
 ## Evaluation results
 
-Full eval on 2026-12-08, `--repeat 3 --langsmith`, model `deepseek-chat` (legacy alias of `deepseek-flash`), real API, LangSmith experiment `eval-deepseek-chat-9033cc21` (dataset `reservation-assistant-eval`):
+Full eval on 2026-12-08, `--repeat 3 --langsmith`, model `deepseek-chat` (legacy alias of `deepseek-flash`), real API, LangSmith experiment `eval-deepseek-chat-bc46d029` (dataset `reservation-assistant-eval`):
 
 | Case | What | Runs passed |
 |---|---|---|

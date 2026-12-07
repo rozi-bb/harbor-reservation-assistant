@@ -178,9 +178,11 @@ Found in manual testing (server trace `A:guest-7073cd`): "venuenya ada apa aja?"
 - [x] `agent.py`: middleware `require_tool_call`: when the model answers with no tool call, ask once more for the reply as `AgentReply`; still none → unchanged (safe "don't know"). Trace event `reply_retry` (outcome only, no text)
 - [x] Unit tests (`test_reply_retry.py`): retry once on plain text, no retry when a tool is called, at most one retry
 - [x] Eval: new case `VL-id` (the manual chat: dogs → both venues → "venuenya ada apa aja?") expects a reply naming both venues, not "don't know"
-- [x] 222 unit tests, lint clean; full eval (3 repetitions, LangSmith `eval-deepseek-chat-9033cc21`): 20/20 cases, 60/60 runs, 0 safety violations
+- [x] 222 unit tests, lint clean; first full eval (`eval-deepseek-chat-9033cc21`): 20/20 cases, 60/60 runs, 0 safety violations
 - [x] Docs: README, `docs/architecture.md` §9 + decision 19
-- [ ] Redeploy (no data reset)
+- [x] First redeploy `378f63d`: on the server the retry fired (`reply_retry: fixed`), but the model then searched the policy documents for the venue list, found nothing and answered `cannot_answer`
+- [x] `prompts.py`: which venues the guest can use is answered from the venue list in the prompt (`kind=chat`), without `search_policy`; full eval again (`eval-deepseek-chat-bc46d029`): 20/20 cases, 60/60 runs, 0 safety violations
+- [ ] Redeploy (no data reset); the three messages on the server name both venues
 
 ## Canvas steps not used here
 | Canvas step | Why |
