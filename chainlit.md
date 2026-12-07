@@ -9,7 +9,7 @@ A small reservation assistant for the Harbor restaurants. It replies in English 
 2. To switch tenant, log out (avatar, top right) and log in as the other guest. The sidebar (top-left icon) lists your chats; they stay after a refresh, and reopening one continues it. The pencil icon starts a new chat.
 3. Open the settings panel (gear icon next to the message box) to keep or change the **sessionId**. The same sessionId continues the same conversation for that tenant. The same sessionId under the other tenant is a separate conversation.
 4. Optional: **Demo: booking write fault** simulates a lost reply (`lost_response`: the booking is saved, readback confirms it) or a failed write (`not_saved`: staff handoff, never reported as booked).
-5. Ask a question. Replies are plain chat. Turn on **Show structured output** in the settings panel to see `answer`, `sourceDocumentIds`, `actionStatus` and `handoffReason` under each reply.
+5. Ask a question. A policy answer ends with a short **source line** naming the policy document it comes from. For the structured output (`actionStatus`, `sourceDocumentIds`, `handoffReason`), turn on **Reviewer: show technical details** in the settings panel.
 
 ## Try these
 - `What time is dinner at Harbor North?` (cites KB-A1)

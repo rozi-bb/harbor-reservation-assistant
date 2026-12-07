@@ -10,7 +10,6 @@ passwords in ``.env``).
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
 from typing import Any
@@ -19,7 +18,7 @@ import chainlit as cl
 from chainlit.input_widget import Select, Switch, TextInput
 from chainlit.types import ThreadDict
 
-from agent import ui_history
+from agent import ui_format, ui_history
 from agent.auth import account_for, login
 from agent.observability import configure_langsmith
 from agent.service import run_turn_with_offer
@@ -98,22 +97,20 @@ async def _turn(text: str, confirm_hash: str | None = None) -> None:
         msg.content = "Sorry, something went wrong. Please try again."
         await msg.update()
         return
-    _attach_output(msg, output)
-    await type_out(msg, output["answer"])
+    await type_out(msg, _display_text(output))
     if output["actionStatus"] == "offered" and offer:
         await _offer_buttons(msg, offer)
 
 
-def _attach_output(msg: cl.Message, output: Output) -> None:
+def _display_text(output: Output) -> str:
+    """Answer + source line; plus the reviewer details when the toggle is on.
+
+    Everything is plain message text, so it also stays in the chat history.
+    """
+    text = ui_format.with_sources(output)
     if cl.user_session.get("show_output"):
-        msg.elements = [
-            cl.Text(
-                name="structured output",
-                content=json.dumps(output, indent=2, ensure_ascii=False),
-                language="json",
-                display="inline",
-            )
-        ]
+        text += "\n\n---\n**Reviewer details**\n" + ui_format.details_markdown(output)
+    return text
 
 
 async def _offer_buttons(msg: cl.Message, offer: Offer) -> None:
@@ -158,9 +155,10 @@ async def _send_settings(session_id: str) -> None:
             ),
             Switch(
                 id="show_output",
-                label="Show structured output",
+                label="Reviewer: show technical details",
                 initial=False,
-                description="Show answer, sourceDocumentIds, actionStatus and handoffReason under each reply.",
+                description="Show actionStatus, sourceDocumentIds and handoffReason "
+                "under each reply (the structured output). Not meant for guests.",
             ),
         ]
     ).send()
@@ -197,10 +195,9 @@ async def settings_update(settings: dict) -> None:
     cl.user_session.set("booking_fault", fault if fault in FAULTS else "none")
     cl.user_session.set("show_output", bool(settings.get("show_output")))
     _, session_id = _current()
-    await cl.Message(
-        content=f"Logged in as {_who()}, sessionId `{session_id}`, "
-        f"booking fault `{cl.user_session.get('booking_fault')}`."
-    ).send()
+    fault = cl.user_session.get("booking_fault")
+    note = f", demo fault `{fault}`" if fault != "none" else ""
+    await cl.Message(content=f"Settings saved (sessionId `{session_id}`{note}).").send()
 
 
 @cl.on_message

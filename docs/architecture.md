@@ -306,6 +306,7 @@ src/agent/
   trace.py             minimal trace events
   observability.py     LangSmith redaction for the server (LANGSMITH_REDACT)
   ui_history.py        Chainlit chat history: SQLite schema + data layer, sessionId per thread
+  ui_format.py         guest-facing source line and the reviewer details list (display only)
   service.py           run_turn(): auth, limits, thread id, invoke, Output
   evals/cases.py       eval cases (PRD §15)
   evals/runner.py      eval runner and report

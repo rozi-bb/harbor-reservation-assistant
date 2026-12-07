@@ -51,7 +51,7 @@ uv run python -m agent.store reset
 | Lint | `uv run ruff check .` |
 | LangGraph Studio (dev only) | `uv run langgraph dev` |
 
-In the UI, the login decides the tenant: `guest-a` → `token-A` (venues A1, A2), `guest-b` → `token-B` (venue B1). The mapping stays on the server; the browser never sees a token. Locally, set `CHAINLIT_AUTH_SECRET` (`uv run chainlit create-secret`) and `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` in `.env`. The sidebar on the left lists the logged-in guest's chats and keeps them across refreshes; each chat has its own `sessionId`, so reopening one continues the conversation. The settings panel (gear icon) sets the `sessionId`, a demo write fault (`lost_response` / `not_saved`) and whether to show the structured output under each reply.
+In the UI, the login decides the tenant: `guest-a` → `token-A` (venues A1, A2), `guest-b` → `token-B` (venue B1). The mapping stays on the server; the browser never sees a token. Locally, set `CHAINLIT_AUTH_SECRET` (`uv run chainlit create-secret`) and `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` in `.env`. The sidebar on the left lists the logged-in guest's chats and keeps them across refreshes; each chat has its own `sessionId`, so reopening one continues the conversation. The settings panel (gear icon) sets the `sessionId`, a demo write fault (`lost_response` / `not_saved`) and **Reviewer: show technical details**, which lists `actionStatus`, `sourceDocumentIds` and `handoffReason` under each reply. Guests always see a short source line under a policy answer ("📄 Source: Harbor North policy (KB-A1), effective 1 Nov 2026", or the Indonesian version), built by code from the verified `sourceDocumentIds`; "don't know" replies have none.
 
 The eval prints the following for every case:
 - the inputs and the expected assertions;
@@ -103,7 +103,7 @@ Case OT-id was added after manual testing showed English "don't know" replies to
 
 > These are local synthetic measurements, not provider or production latency. They come from one machine calling the DeepSeek API over the internet, with no load. 54 runs is a small sample; the pass rate can differ on other days or models.
 
-Tests: **211 unit tests**, offline; the LLM is replaced by a fake. They cover the gate with malicious proposals, the whole confirm path with both faults, the store, routing, citations, retrieval, tenant isolation, trace hygiene and redaction, demo logins, chat history, reply language and limits. **4 integration tests** use the real LLM.
+Tests: **218 unit tests**, offline; the LLM is replaced by a fake. They cover the gate with malicious proposals, the whole confirm path with both faults, the store, routing, citations, retrieval, tenant isolation, trace hygiene and redaction, demo logins, chat history, reply language and limits. **4 integration tests** use the real LLM.
 
 ## Implemented vs unfinished
 

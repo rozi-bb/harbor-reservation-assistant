@@ -165,6 +165,14 @@ Found in manual testing: after a few Indonesian messages, code-written "don't kn
 - [x] Full eval (3 repetitions, LangSmith `eval-deepseek-chat-e6cd57d6`): 19/19 cases, 57/57 runs, 0 safety violations; README results
 - [x] Redeployed `7cca651` (no data reset, chat history kept); the three Indonesian messages get Indonesian replies on the server
 
+## Milestone 14: Customer-friendly sources in the UI
+Found in manual testing: the only way to see the sources was the raw JSON toggle, which is not something to show a guest.
+- [x] `ui_format.py`: a short source line under policy answers ("Source: Harbor North policy (KB-A1), effective 1 Nov 2026"), English or Indonesian like the answer; a readable details list for reviewers instead of raw JSON
+- [x] `tests/unit_tests/test_ui_format.py` (one and two sources, Indonesian, no sources → no line, unknown ID ignored)
+- [x] `app.py`: always show the source line; rename the toggle to "Reviewer: show technical details" and show the readable list; shorter message after saving settings
+- [x] Check in the browser: policy answer with a source line, "don't know" without one, details list with the toggle on
+- [ ] Docs (README, `chainlit.md`); redeploy
+
 ## Canvas steps not used here
 | Canvas step | Why |
 |---|---|
