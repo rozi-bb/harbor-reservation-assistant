@@ -171,7 +171,7 @@ Found in manual testing: the only way to see the sources was the raw JSON toggle
 - [x] `tests/unit_tests/test_ui_format.py` (one and two sources, Indonesian, no sources → no line, unknown ID ignored)
 - [x] `app.py`: always show the source line; rename the toggle to "Reviewer: show technical details" and show the readable list; shorter message after saving settings
 - [x] Check in the browser: policy answer with a source line, "don't know" without one, details list with the toggle on
-- [ ] Docs (README, `chainlit.md`); redeploy
+- [x] Docs (README, `chainlit.md`); redeployed `78734c5` (no data reset)
 
 ## Canvas steps not used here
 | Canvas step | Why |
