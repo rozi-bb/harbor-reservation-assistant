@@ -2,7 +2,7 @@
 
 A controlled reservation assistant for the AI Engineer take-home (`02-ai-engineer-brief.md`). It answers venue-policy questions with verified document citations and books a synthetic table only after the guest confirms the exact offer. Every safety rule is enforced in code, not in the model.
 
-- **Live demo:** https://rozi.tail7d5bfc.ts.net:10000/reservation (pick `token-A` or `token-B` in the settings panel; no setup or key needed)
+- **Live demo:** https://rozi.tail7d5bfc.ts.net:10000/reservation (log in as `guest-a` for tenant A or `guest-b` for tenant B; passwords come with the submission; no setup or key needed)
 - **Demo transcript:** [`docs/demo-transcript.md`](docs/demo-transcript.md)
 - **Design note (voice and deployment):** [`docs/voice-design-note.md`](docs/voice-design-note.md)
 - **Design:** [`docs/architecture.md`](docs/architecture.md) · **Product:** [`docs/prd.md`](docs/prd.md) · **Plan:** [`docs/roadmap.md`](docs/roadmap.md)
@@ -46,11 +46,12 @@ uv run python -m agent.store reset
 | Integration tests (real DeepSeek) | `uv run pytest -q -m integration` |
 | Eval, one run per case | `uv run python -m agent.evals.runner` |
 | Full eval, 3 runs per case | `uv run python -m agent.evals.runner --repeat 3` |
+| Full eval as a LangSmith experiment | `uv run python -m agent.evals.runner --repeat 3 --langsmith` |
 | Selected cases | `uv run python -m agent.evals.runner --cases 5,6,10b` |
 | Lint | `uv run ruff check .` |
 | LangGraph Studio (dev only) | `uv run langgraph dev` |
 
-In the UI, the settings panel (gear icon) sets the token (`token-A` or `token-B`), the `sessionId`, a demo write fault (`lost_response` / `not_saved`) and whether to show the structured output under each reply.
+In the UI, the login decides the tenant: `guest-a` → `token-A` (venues A1, A2), `guest-b` → `token-B` (venue B1). The mapping stays on the server; the browser never sees a token. Locally, set `CHAINLIT_AUTH_SECRET` (`uv run chainlit create-secret`) and `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` in `.env`. The settings panel (gear icon) sets the `sessionId`, a demo write fault (`lost_response` / `not_saved`) and whether to show the structured output under each reply.
 
 The eval prints the following for every case:
 - the inputs and the expected assertions;
@@ -59,6 +60,14 @@ The eval prints the following for every case:
 - local elapsed time and model/tool-call counts.
 
 It also writes everything to `data/eval-results.json`. Each run of a case uses fresh SQLite files.
+
+## Tracing, evaluation and monitoring (LangSmith)
+
+| Where | What LangSmith gets |
+|---|---|
+| Local dev, Studio | Full traces in project `reservation-assistant`: every graph node, LLM call (with tokens) and tool call. Each turn is a `reservation_turn` run tagged `tenant:A` / `tenant:B`, with IDs only in its metadata. |
+| Eval (`--langsmith`) | The cases are mirrored into the dataset `reservation-assistant-eval` and run as an **experiment**: per run `checks_passed`, `safety_ok`, model/tool-call counts and local time, each linked to its full trace. `cases.py` stays the source of truth. |
+| Live server | Monitoring in project `reservation-assistant-prod`, **redacted**: node tree, latency, errors and token counts, but every string except status fields is replaced with `[redacted]`. The brief asks not to log full raw conversations by default; the unit file forces `LANGSMITH_REDACT=true`. |
 
 ## Evaluation results
 
@@ -85,9 +94,11 @@ Full eval on 2026-12-07, `--repeat 3`, model `deepseek-chat` (legacy alias of `d
 
 **Total: 18/18 cases, 54/54 runs passed, 0 safety-check violations.**
 
+Re-run on the same day as a LangSmith experiment (`--repeat 3 --langsmith`, experiment `eval-deepseek-chat-2c024f56` in dataset `reservation-assistant-eval`): again 18/18 cases, 54/54 runs, 0 safety violations. The LangSmith workspace is private; the experiment can be shown in the walkthrough.
+
 - Safety checks (no write without confirmation, no duplicate booking, no out-of-tenant tool execution, never `booked` without a confirmed row) must pass in **every** run.
 - Other checks pass a case when they pass in more than half of its runs.
-- Local elapsed time per case was about 0.8–2.3 s, with 1–2 model calls and 0–6 tool calls.
+- Local elapsed time per case was about 0.8–2.3 s (1.0–2.3 s in the LangSmith run, with tracing on), with 1–2 model calls and 0–6 tool calls.
 
 > These are local synthetic measurements, not provider or production latency. They come from one machine calling the DeepSeek API over the internet, with no load. 54 runs is a small sample; the pass rate can differ on other days or models.
 
@@ -102,7 +113,7 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
 | State machine: missing fields → availability → exact offer → explicit confirmation → write | ✅ |
 | Changed fields need a new offer and confirmation | ✅ new `requestId` + hash per offer |
 | Stable `requestId`, readback after unknown, handoff without blind retry | ✅ |
-| Tenant-isolated sessions, structured output, minimal trace without raw conversations | ✅ |
+| Tenant-isolated sessions, structured output, minimal trace without raw conversations | ✅ demo login per tenant; redacted LangSmith traces on the server |
 | Eval runner with inputs, assertions, outcomes, pass/fail, local time and tool-call counts | ✅ |
 | Voice/deployment design note | ✅ |
 | Deterministic fake model; tests without an API key | ⚠️ Deliberately replaced by a real LLM (see trade-offs). Unit tests run offline with a fake agent; the eval needs a key |
@@ -121,6 +132,8 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
   - anything else expires the pending offer.
 
   Chat replies and the UI's Confirm button share one path.
+- **Redacted LangSmith traces on the server instead of no traces.** The brief asks not to log raw conversations by default, but a live agent needs monitoring. The server keeps the trace structure and numbers (nodes, latency, errors, tokens) and drops every guest string. Debugging a live conversation is therefore not possible from LangSmith; it needs a local reproduction.
+- **Demo logins, not real accounts.** Two fixed accounts map to the synthetic tokens on the server, so the tenant comes from an authenticated session as the brief asks, without building sign-up or user management.
 - **Hand-written BM25 per sentence, no vector DB.** The KB has three short documents. With so few sentences, BM25's IDF is unstable, so unit tests pin the expected hits.
 - **Citation check + numeric check.** A real citation can still carry an invented number. Every time or number in a policy answer must appear in a cited sentence, the guest's messages or today's date.
 - **Code-written replies for the booking branch.** Offers, booking confirmations, rejections and handoffs are written by code (`replies.py`, English + Indonesian), so booking facts never come from the LLM.
@@ -147,6 +160,7 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
 - The UI types out the verified reply word by word; this is not real LLM streaming, because replies are checked before they are shown.
 - On a shared live server, reviewers share one database, so booking IDs keep increasing. The reset command restores the seed.
 - In LangGraph Studio, pass `confirm_hash` explicitly (or `null`) on every run. The app always does.
+- The demo passwords are shared with all reviewers, so anyone with them can use either tenant. This is a demo of tenant isolation, not access control for real guests.
 
 ## AI and library attribution
 
@@ -157,6 +171,7 @@ Tests: **154 unit tests**, offline; the LLM is replaced by a fake. They cover th
   - LangChain `create_agent`, middleware and `ToolStrategy`;
   - `langchain-deepseek` (`ChatDeepSeek`);
   - Chainlit (UI);
+  - LangSmith SDK (tracing, dataset, `aevaluate` experiments, trace redaction);
   - `python-dotenv`;
   - pytest and Ruff.
 - **Third-party code:** none copied. The BM25 ranking is a short hand-written implementation of the standard formula.

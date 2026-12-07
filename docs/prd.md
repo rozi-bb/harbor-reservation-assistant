@@ -26,12 +26,12 @@ A chat assistant for the Harbor restaurants that answers venue-policy questions 
 - **Structured output** on every turn: `{answer, sourceDocumentIds, actionStatus, handoffReason}`.
 - **Minimal trace events** (no message text, no secrets).
 - **Eval runner** with inputs, expected assertions, actual outcomes, pass/fail counts, local elapsed time and tool-call counts.
-- **Chainlit UI** with token and `sessionId` inputs, deployed on Rozi's server.
+- **Chainlit UI** with a demo login per tenant and a `sessionId` input, deployed on Rozi's server.
 - **Seed/reset command** for the SQLite data.
 - **Voice and deployment design note** (≤ 1 page, design only).
 
 ## 5. Out of scope
-- Real login, user accounts, plans, usage quotas and payments. The brief says not to build a SaaS product; access uses the synthetic tokens only.
+- Real user accounts, sign-up, plans, usage quotas and payments. The brief says not to build a SaaS product. The UI has two fixed demo logins (`guest-a` → tenant A, `guest-b` → tenant B) that map to the synthetic tokens on the server, so the tenant comes from an authenticated session.
 - Telephony, real-time audio, STT/TTS (covered only in the design note).
 - Sending real messages to staff (a handoff is a local record).
 - Cancelling or changing an existing booking.
@@ -82,7 +82,7 @@ Indexed locally per sentence. Venue rules used by the booking gate (party limits
 - Every booking proposal is validated in code: tool name, venue scope, party size, date/time, required fields.
 - Policy answers need citations that exist in this turn's retrieval; numbers and times in the answer must appear in the cited sentences or in the guest's own messages.
 - Never return staff secrets or internal instructions.
-- Trace events and logs contain no message text, tokens or keys. LangSmith tracing is off on the server.
+- Trace events and logs contain no message text, tokens or keys. LangSmith traces on the server are redacted (structure and numbers only, no guest text).
 
 ## 11. Fallback & escalation
 | Situation | Behaviour | `actionStatus` |

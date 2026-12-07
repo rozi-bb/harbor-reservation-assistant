@@ -1,6 +1,10 @@
-"""Chainlit UI: pick a token and a sessionId, chat, confirm offers with buttons.
+"""Chainlit UI: log in, pick a sessionId, chat, confirm offers with buttons.
 
-Run: ``uv run chainlit run app.py``
+The login decides the tenant: each demo account maps to one tenant token on
+the server (``agent.auth``). The token never goes to the browser.
+
+Run: ``uv run chainlit run app.py`` (needs ``CHAINLIT_AUTH_SECRET`` and the demo
+passwords in ``.env``).
 """
 
 from __future__ import annotations
@@ -14,12 +18,14 @@ import secrets
 import chainlit as cl
 from chainlit.input_widget import Select, Switch, TextInput
 
+from agent.auth import account_for, login
+from agent.observability import configure_langsmith
 from agent.service import run_turn_with_offer
 from agent.state import Offer, Output
 
 logger = logging.getLogger("app")
+configure_langsmith()  # redacts LangSmith traces when LANGSMITH_REDACT=true (server)
 
-TOKENS = ["token-A", "token-B"]
 FAULTS = ["none", "lost_response", "not_saved"]
 WORD = re.compile(r"\S+\s*")
 TYPING_SECONDS = 1.2  # total time to type out one reply
@@ -35,10 +41,29 @@ async def type_out(msg: cl.Message, text: str) -> None:
     await msg.update()
 
 
+@cl.password_auth_callback
+async def auth_callback(username: str, password: str) -> cl.User | None:
+    """Log in with a demo account; the tenant comes from the account."""
+    account = login(username, password)
+    if account is None:
+        logger.info("login refused")  # never log the username or password
+        return None
+    return cl.User(identifier=account.username, metadata={"tenant": account.label})
+
+
 def _current() -> tuple[str, str]:
-    return cl.user_session.get("token") or TOKENS[0], cl.user_session.get(
-        "session_id"
-    ) or ""
+    """Return the logged-in user's tenant token and the chosen sessionId."""
+    user = cl.user_session.get("user")
+    account = account_for(user.identifier) if user else None
+    # No account means no token: run_turn refuses the turn.
+    token = account.token if account else ""
+    return token, cl.user_session.get("session_id") or ""
+
+
+def _who() -> str:
+    user = cl.user_session.get("user")
+    account = account_for(user.identifier) if user else None
+    return f"**{account.username}** ({account.label})" if account else "nobody"
 
 
 async def _clear_buttons() -> None:
@@ -105,18 +130,11 @@ async def start() -> None:
     session_id = f"guest-{secrets.token_hex(3)}"
     await cl.ChatSettings(
         [
-            Select(
-                id="token",
-                label="Access token",
-                values=TOKENS,
-                initial_value=TOKENS[0],
-                description="token-A: Harbor North (A1) and Harbor South (A2). token-B: Harbor East (B1).",
-            ),
             TextInput(
                 id="session_id",
                 label="sessionId",
                 initial=session_id,
-                description="Same sessionId = same conversation (per token).",
+                description="Same sessionId = same conversation (per tenant).",
             ),
             Select(
                 id="booking_fault",
@@ -134,27 +152,26 @@ async def start() -> None:
             ),
         ]
     ).send()
-    cl.user_session.set("token", TOKENS[0])
     cl.user_session.set("session_id", session_id)
     cl.user_session.set("booking_fault", "none")
     cl.user_session.set("show_output", False)
     await cl.Message(
-        content=f"Using **{TOKENS[0]}**, sessionId `{session_id}`. "
-        "Change them in the settings panel (gear icon next to the message box)."
+        content=f"Logged in as {_who()}, sessionId `{session_id}`. "
+        "Change the sessionId in the settings panel (gear icon next to the "
+        "message box). Log out and log in as the other guest to switch tenant."
     ).send()
 
 
 @cl.on_settings_update
 async def settings_update(settings: dict) -> None:
-    """Store the chosen token, sessionId, fault and display setting."""
-    cl.user_session.set("token", settings.get("token") or TOKENS[0])
+    """Store the chosen sessionId, fault and display setting."""
     cl.user_session.set("session_id", (settings.get("session_id") or "").strip())
     fault = settings.get("booking_fault")
     cl.user_session.set("booking_fault", fault if fault in FAULTS else "none")
     cl.user_session.set("show_output", bool(settings.get("show_output")))
-    token, session_id = _current()
+    _, session_id = _current()
     await cl.Message(
-        content=f"Now using **{token}**, sessionId `{session_id}`, "
+        content=f"Logged in as {_who()}, sessionId `{session_id}`, "
         f"booking fault `{cl.user_session.get('booking_fault')}`."
     ).send()
 

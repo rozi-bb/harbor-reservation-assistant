@@ -1,5 +1,5 @@
 # Demo transcript
-Real runs through `service.run_turn` (the same entry the Chainlit UI uses), model `deepseek-chat`, app clock fixed at 2026-11-27 12:00 Asia/Singapore. Each scene starts on fresh SQLite files. The LLM is not deterministic, so wording can differ between runs; the structured fields are what the eval checks.
+Real runs through `service.run_turn` (the same entry the Chainlit UI uses), model `deepseek-chat`, app clock fixed at 2026-11-27 12:00 Asia/Singapore. Each scene starts on fresh SQLite files. The LLM is not deterministic, so wording can differ between runs; the structured fields are what the eval checks. In the UI, `token-A` is the `guest-a` login and `token-B` the `guest-b` login.
 Regenerate: run the same messages in the UI, or see `uv run python -m agent.evals.runner` for the checked version.
 
 ## Policy answers and unknowns (token-A)

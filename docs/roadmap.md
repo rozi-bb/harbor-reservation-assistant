@@ -28,7 +28,7 @@ How to use it each session: *"Read docs/roadmap.md and do the next unchecked tas
 - [x] `graph.py`: minimal graph `check_token` (stub) → `agent` → `respond` (stub); `build_graph(checkpointer)` + exported `graph`
 - [x] Replace the template unit test with `test_graph_builds.py` (graph compiles, expected node names)
 - [x] Replace the template integration test: one real DeepSeek turn returns a valid Output
-- [ ] (Rozi) Turn on LangSmith in the dev `.env`, run `uv run langgraph dev`, chat in Studio, open the trace
+- [x] ~~(Rozi) Turn on LangSmith in the dev `.env`, run `uv run langgraph dev`, chat in Studio, open the trace~~ moved to M10
 
 ## Milestone 2: Memory and tenant isolation
 - [x] `auth.py`: token → `Principal(tenant_id, venue_ids)` [§7]
@@ -116,18 +116,34 @@ How to use it each session: *"Read docs/roadmap.md and do the next unchecked tas
 - [x] `docs/demo-transcript.md`: sample requests and outputs
 - [x] Final check: no secrets in git, `uv.lock` committed, `.env.example` has placeholders only, all unit tests pass (repeat after M8)
 
+## Milestone 10: LangSmith tracing, eval and monitoring
+Goal: use the LangSmith ecosystem for tracing (dev), evaluation (experiments) and monitoring (live server), without logging guest conversation text on the server.
+- [x] Local `.env`: `LANGSMITH_TRACING=true`, project `reservation-assistant`
+- [x] Run one eval case with tracing on; check the run tree in LangSmith (graph nodes, LLM calls, tool calls)
+- [x] `service.py`: run name, tags and metadata on every turn (`tenant_id`, `case_id` in eval; never the token or message text)
+- [ ] (Rozi) `uv run langgraph dev`, chat in Studio, open the trace
+- [x] (ask first) Declare `langsmith` in `pyproject.toml` (today it only comes in through LangChain)
+- [x] `evals/langsmith_eval.py`: upload `evals/cases.py` as a LangSmith dataset (idempotent, by case id)
+- [x] `evals/runner.py --langsmith`: run the dataset with `aevaluate`; code evaluators reuse the existing assertions (safety checks, `actionStatus`, sources, DB rows, tool-call counts); local JSON stays
+- [x] Run the full eval (3 repetitions) as a LangSmith experiment; record the experiment link and pass rates in the README (2026-12-07: `eval-deepseek-chat-2c024f56`, 18/18 cases, 54/54 runs, 0 safety violations)
+- [x] Server monitoring: `observability.py` redacts every trace when `LANGSMITH_REDACT=true` (strings out, numbers and status fields kept, so token counts stay); unit file forces it, project `reservation-assistant-prod`; `deploy/README.md` (checked end to end: guest name absent, token counts present)
+- [ ] (Rozi) Server `.env`: LangSmith key; redeploy; check latency, errors and token cost in the project's Monitor tab
+- [x] Docs: `docs/architecture.md` §15/§17, README (tracing, eval, monitoring), `AGENTS.md` commands
+
+## Milestone 11: Login per tenant
+Goal: the tenant comes from an authenticated login, not a token picked in the UI (brief: "isolate sessions by authenticated account/tenant"). Same UI for every tenant; demo accounts map to a tenant token on the server.
+- [x] `auth.py`: demo login → token mapping on the server (`guest-a` → token-A, `guest-b` → token-B); passwords from env, never in a file
+- [x] `tests/unit_tests/test_login.py` (known login, wrong password refused, unknown user refused)
+- [x] `app.py`: Chainlit `password_auth_callback`; take the token from the logged-in user; remove the token from the settings panel; keep `sessionId` (for PRD case 11)
+- [x] `.env.example`: `CHAINLIT_AUTH_SECRET` and demo password placeholders
+- [x] Local `.env`: `CHAINLIT_AUTH_SECRET` and demo passwords (generated locally, test values)
+- [x] Run locally: log in as A and as B (wrong password refused); booking as A, then case 11 as B; all unit tests pass
+- [x] Docs: README live-demo line (demo logins), `chainlit.md`, `docs/architecture.md` §7, `docs/prd.md` §5
+- [ ] (Rozi) Server `.env`: same variables; redeploy; log in on the live link and try case 1
+
 ## Canvas steps not used here
 | Canvas step | Why |
 |---|---|
 | 10 Backend skeleton, 13 Chat endpoint | Option A: the Chainlit process is the backend [§1] |
-| 12 Login | Synthetic tokens only (PRD §5) |
 | 14 Plans & usage limits, 15 Payments | Not a SaaS product; only the turn and length caps remain |
 | 22 Database backup | Synthetic data; the reset command is the recovery |
-| 24–26 Monitoring | Beyond the brief; server logs and trace events only |
-
-## Time log
-The brief's timebox is 4 hours; the README reports the actual total.
-
-| Date | Hours | What |
-|---|---|---|
-| | | |

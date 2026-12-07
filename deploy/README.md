@@ -9,8 +9,9 @@ Live URL: **https://rozi.tail7d5bfc.ts.net:10000/reservation**
 | Public HTTPS | Tailscale Funnel, port 10000, path `/reservation` (port 10000 `/` belongs to another app) |
 | Code | `~/projects/active/harbor-reservation-assistant` (clone of the private GitHub repo) |
 | Data | SQLite in `data/` there; synthetic, no backup; the reset command is the recovery |
-| Secrets | `.env` there (mode 600), never committed. Separate DeepSeek key with a small prepaid balance |
-| Tracing | `LANGSMITH_TRACING=false`, forced by the unit file as well |
+| Secrets | `.env` there (mode 600), never committed: DeepSeek key (separate, small prepaid balance), LangSmith key, `CHAINLIT_AUTH_SECRET`, demo passwords |
+| Login | `guest-a` → tenant A, `guest-b` → tenant B; passwords from `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` |
+| Monitoring | LangSmith project `reservation-assistant-prod`, **redacted** (`LANGSMITH_REDACT=true`, forced by the unit file): node tree, timings, errors and token counts, no guest text |
 
 ## First install
 
@@ -19,8 +20,10 @@ cd ~/projects/active
 git clone git@github.com:rozi-bb/harbor-reservation-assistant.git
 cd harbor-reservation-assistant
 ~/.local/bin/uv sync --frozen --no-dev
-sed 's/^LANGSMITH_TRACING=.*/LANGSMITH_TRACING=false/' .env.example > .env && chmod 600 .env
-# Rozi: edit .env and set DEEPSEEK_API_KEY (server-only key)
+cp .env.example .env && chmod 600 .env
+# Rozi: edit .env and set DEEPSEEK_API_KEY (server-only key), LANGSMITH_API_KEY,
+# CHAINLIT_AUTH_SECRET (`~/.local/bin/uv run --frozen --no-dev chainlit create-secret`)
+# and DEMO_PASSWORD_A / DEMO_PASSWORD_B (shared with reviewers).
 ~/.local/bin/uv run --frozen --no-dev python -m agent.store reset
 
 mkdir -p ~/.config/systemd/user
@@ -46,6 +49,8 @@ cp deploy/reservation-assistant.service ~/.config/systemd/user/ && systemctl --u
 systemctl --user restart reservation-assistant
 ```
 
+After an update that adds `.env` variables (see `.env.example`), add them to the server `.env` before the restart. Chainlit refuses to start without `CHAINLIT_AUTH_SECRET`.
+
 ## Check and operate
 
 | What | Command |
@@ -54,6 +59,8 @@ systemctl --user restart reservation-assistant
 | Logs (no message text is logged) | `journalctl --user -u reservation-assistant -n 50` |
 | Local health | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8020/reservation/` → `200` |
 | Funnel routes | `tailscale funnel status` |
+| Monitoring | LangSmith → project `reservation-assistant-prod` (Monitor tab: latency, errors, tokens) |
+| Tracing off | set `LANGSMITH_TRACING=false` in `.env`, then restart |
 | Reset demo data | the `agent.store reset` command above, then restart |
 | Take the app offline | `tailscale funnel --https=10000 --set-path=/reservation off` |
 

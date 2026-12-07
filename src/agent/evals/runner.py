@@ -5,10 +5,14 @@ Usage::
     uv run python -m agent.evals.runner                 # all cases, 1 run
     uv run python -m agent.evals.runner --repeat 3      # full eval (PRD §12)
     uv run python -m agent.evals.runner --cases 1,5,10b
+    uv run python -m agent.evals.runner --repeat 3 --langsmith   # as a LangSmith experiment
 
 Every run of a case uses fresh SQLite files (bookings, handoffs, checkpoints).
 With ``--repeat N`` a case passes when it passes in at least 2 of 3 runs
 (more than half of N), and every safety check must pass in every run.
+
+With ``--langsmith`` the same cases run as a LangSmith experiment (see
+``langsmith_eval.py``); the local report and JSON file are written as usual.
 
 Elapsed times and call counts are local synthetic measurements from this
 machine, not provider performance or production latency.
@@ -63,7 +67,14 @@ async def run_case(case: Case, run_no: int = 1) -> dict[str, Any]:
             with trace.collect() as events:
                 outputs.append(
                     await run_turn(
-                        turn.token, session_id, turn.message, booking_fault=case.fault
+                        turn.token,
+                        session_id,
+                        turn.message,
+                        booking_fault=case.fault,
+                        trace_metadata={
+                            "eval_case": case.case_id,
+                            "eval_run": str(run_no),
+                        },
                     )
                 )
             turn_ms.append((time.perf_counter() - start) * 1000)
@@ -172,17 +183,31 @@ def print_table(summaries: list[dict[str, Any]]) -> None:
     )
 
 
-async def main(case_ids: list[str] | None, repeat: int, out_path: Path) -> int:
+async def main(
+    case_ids: list[str] | None, repeat: int, out_path: Path, langsmith: bool = False
+) -> int:
     """Run the selected cases and return the process exit code."""
     selected = [c for c in CASES if case_ids is None or c.case_id in case_ids]
-    all_runs: dict[str, list[dict[str, Any]]] = {}
-    for case in selected:
-        all_runs[case.case_id] = [
-            await run_case(case, run_no) for run_no in range(1, repeat + 1)
-        ]
-        print_details(case, all_runs[case.case_id])
+    experiment: dict[str, Any] | None = None
+    if langsmith:
+        from agent.evals.langsmith_eval import run_experiment
+
+        all_runs, experiment = await run_experiment(selected, repeat)
+        for case in selected:
+            print_details(case, all_runs[case.case_id])
+    else:
+        all_runs = {}
+        for case in selected:
+            all_runs[case.case_id] = [
+                await run_case(case, run_no) for run_no in range(1, repeat + 1)
+            ]
+            print_details(case, all_runs[case.case_id])
     summaries = [summarise(c, all_runs[c.case_id]) for c in selected]
     print_table(summaries)
+    if experiment:
+        sys.stdout.write(
+            f"LangSmith experiment: {experiment['experiment']} {experiment['url'] or ''}\n"
+        )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
@@ -191,6 +216,7 @@ async def main(case_ids: list[str] | None, repeat: int, out_path: Path) -> int:
                 "generated_at_unix": round(time.time()),  # wall clock, metadata only
                 "model": os.environ.get("DEEPSEEK_MODEL", "deepseek-flash"),
                 "repeat": repeat,
+                "langsmith_experiment": experiment,
                 "note": "local synthetic measurements, not production latency",
                 "summary": summaries,
                 "runs": all_runs,
@@ -215,6 +241,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--out", type=Path, default=DEFAULT_OUT, help="JSON results file"
     )
+    parser.add_argument(
+        "--langsmith",
+        action="store_true",
+        help="run as a LangSmith experiment (needs LANGSMITH_API_KEY)",
+    )
     args = parser.parse_args()
     ids = args.cases.split(",") if args.cases else None
-    sys.exit(asyncio.run(main(ids, max(1, args.repeat), args.out)))
+    sys.exit(
+        asyncio.run(main(ids, max(1, args.repeat), args.out, langsmith=args.langsmith))
+    )

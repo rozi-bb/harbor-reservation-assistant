@@ -37,10 +37,11 @@ async def run_turn(
     message: str,
     confirm_hash: str | None = None,
     booking_fault: BookingFault = "none",
+    trace_metadata: dict[str, str] | None = None,
 ) -> Output:
     """Run one guest turn and return the structured output."""
     output, _ = await run_turn_with_offer(
-        token, session_id, message, confirm_hash, booking_fault
+        token, session_id, message, confirm_hash, booking_fault, trace_metadata
     )
     return output
 
@@ -51,8 +52,13 @@ async def run_turn_with_offer(
     message: str,
     confirm_hash: str | None = None,
     booking_fault: BookingFault = "none",
+    trace_metadata: dict[str, str] | None = None,
 ) -> tuple[Output, Offer | None]:
-    """Run one guest turn; also return the thread's offer (the UI needs its hash)."""
+    """Run one guest turn; also return the thread's offer (the UI needs its hash).
+
+    ``trace_metadata`` is added to the LangSmith run (the eval passes its case ID).
+    It must never hold message text, tokens or keys.
+    """
     try:
         principal = resolve_token(token)
     except AuthError:
@@ -76,8 +82,21 @@ async def run_turn_with_offer(
 
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     thread = thread_id_for(principal.tenant_id, session_id)
-    config = {"configurable": {"thread_id": thread}}
     ref = trace.thread_ref(principal.tenant_id, session_id)
+    # Run name, tags and metadata label the LangSmith trace (when tracing is on).
+    # Only IDs go here: never the token, message text or keys.
+    config = {
+        "configurable": {"thread_id": thread},
+        "run_name": "reservation_turn",
+        "tags": [f"tenant:{principal.tenant_id}"],
+        "metadata": {
+            "tenant_id": principal.tenant_id,
+            "thread_ref": ref,
+            "booking_fault": booking_fault,
+            "confirm_button": confirm_hash is not None,
+            **(trace_metadata or {}),
+        },
+    }
     start = time.perf_counter()
 
     with trace.collect() as events:

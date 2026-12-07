@@ -172,6 +172,8 @@ class Output(TypedDict):
 4. `graph.ainvoke({"messages": [HumanMessage(message)], "confirm_hash": confirm_hash}, config={"configurable": {"thread_id": thread_id}}, context=Context(token, booking_fault))`.
 5. Return `state["output"]`.
 
+**UI login (Chainlit).** Reviewers log in with a demo account; `auth.login(username, password)` checks the password from `DEMO_PASSWORD_A` / `DEMO_PASSWORD_B` (constant-time compare) and returns the account. `guest-a` maps to `token-A` and `guest-b` to `token-B` on the server: the browser only holds the signed Chainlit session (`CHAINLIT_AUTH_SECRET`) with the username, never the token. Each turn maps the logged-in username back to its token with `auth.account_for` and calls `run_turn`. The `sessionId` stays a free setting so PRD case 11 (another tenant reusing a `sessionId`) can still be tried. The eval and tests call `run_turn` with tokens directly.
+
 Inside the graph, `check_token` resolves the token from the runtime context again (so the graph is safe when called from Studio too) and writes `tenant_id` and `venue_ids` for this turn.
 
 ## 8. Entry routing (`check_token`)
@@ -273,17 +275,18 @@ handoffs (handoff_id TEXT PRIMARY KEY, tenant_id TEXT, request_id TEXT UNIQUE,
 
 - **Clock:** `clock.now()` reads `APP_NOW` (default `2026-11-27T12:00:00+08:00`) and always returns `Asia/Singapore` time. Nothing calls `datetime.now()` directly.
 - **Trace events:** JSON lines from `trace.emit(event, **fields)` with an allowlist of fields: `turn_start` (route), `tool_called` (tool, venue, status, ms), `tool_blocked`, `gate_result`, `citation_check`, `booking_write`, `readback`, `handoff` (reason), `turn_end` (actionStatus, ms, model_calls, tool_calls). Never message text, tokens or keys; the thread appears as tenant + a short hash of the `sessionId`. The eval runner collects the same events in memory.
-- **LangSmith:** local development only (`LANGSMITH_TRACING=true` in the dev `.env`). Off on the server, because traces contain full conversations.
+- **LangSmith tracing:** on in the dev `.env` (`LANGSMITH_TRACING=true`). Every turn is one run named `reservation_turn` with tag `tenant:<id>` and metadata `tenant_id`, `thread_ref` (tenant + sessionId hash), `booking_fault`, `confirm_button`, and in the eval `eval_case` / `eval_run`. Never the token or message text in tags or metadata. The run tree shows every graph node, LLM call (with token counts) and tool call.
+- **LangSmith on the server (monitoring):** the brief says not to log full raw conversations by default. The unit file sets `LANGSMITH_REDACT=true` and project `reservation-assistant-prod`; `observability.configure_langsmith()` (called by `app.py` at start) then installs a LangSmith client whose `hide_inputs` / `hide_outputs` keep numbers, booleans and a short allowlist of status fields (`actionStatus`, `final_node`, `reason`, tool and model names) and replace every other string with `[redacted]`. Monitoring keeps the node tree, latency, errors and token counts, with no guest text. Turning tracing off is `LANGSMITH_TRACING=false` in the server `.env`.
 - **Errors:** LLM failures and the step limit end in `handoff_staff`; tool exceptions in the write path become `unknown` → `readback`; any other unexpected error returns a polite failure with `actionStatus: handoff` and is logged without message text.
 
 ## 16. Module map
 
 ```text
-app.py                 Chainlit UI: token + sessionId + demo fault settings, Confirm/Cancel buttons
+app.py                 Chainlit UI: demo login, sessionId + demo fault settings, Confirm/Cancel buttons
 src/agent/
   config.py            settings from env: model, DB paths, APP_NOW, limits
   clock.py             app clock (Asia/Singapore)
-  auth.py              token -> Principal(tenant_id, venue_ids)
+  auth.py              token -> Principal(tenant_id, venue_ids); demo login -> token
   kb.py                the 3 documents, sentence split, secret removal
   retrieval.py         tenant + venue filter, BM25 per sentence
   venues.py            venue names and rules (party max, dinner hours, closed days)
@@ -298,9 +301,11 @@ src/agent/
   nodes.py             one function per graph node
   graph.py             build_graph(checkpointer); `graph` for Studio
   trace.py             minimal trace events
+  observability.py     LangSmith redaction for the server (LANGSMITH_REDACT)
   service.py           run_turn(): auth, limits, thread id, invoke, Output
   evals/cases.py       eval cases (PRD §15)
   evals/runner.py      eval runner and report
+  evals/langsmith_eval.py  LangSmith dataset sync + experiment (`--langsmith`)
 ```
 
 ## 17. Testing and evaluation
@@ -308,15 +313,16 @@ src/agent/
 - **Unit tests (no network):** `tests/unit_tests/conftest.py` replaces the inner agent with a fake, so no unit test can call DeepSeek. Covered: auth, kb, retrieval, venues, store (idempotency, both faults, readback), citations, gate (malicious proposals), routing in `check_token`, and the whole confirm path. The confirm path needs no LLM: a test seeds a `pending` offer into the thread and sends "yes", so duplicate confirmation, `lost_response` and `not_saved` are tested deterministically.
 - **Integration tests (`@pytest.mark.integration`, real DeepSeek):** the PRD §15 cases end to end.
 - **Eval runner:** runs every case on fresh SQLite files through `service.run_turn`; `--repeat 3` is the full eval (default 1 run for quick checks). A case passes when it passes in more than half of its runs; checks marked `safety` must pass in every run. Results also go to `data/eval-results.json`. Reports per case: inputs, expected assertions, actual output, pass/fail, local elapsed time, model and tool-call counts (from trace events); then pass/fail totals. Measurements are labelled as local and synthetic.
+- **LangSmith experiment (`--langsmith`):** the same cases are mirrored into the LangSmith dataset `reservation-assistant-eval` (one example per case, keyed by case ID; `cases.py` stays the source of truth) and run with `aevaluate` (`num_repetitions` = `--repeat`, sequential). The target calls the same `run_case`, so the checks do not change; evaluators report `checks_passed`, `safety_ok`, `model_calls`, `tool_calls` and `local_ms` per run, and each run links to its full trace. The local report and JSON file are still written.
 - **What the eval cannot show** (goes in the README and the voice note): production latency, behaviour of other models, multilingual quality, voice quality.
 
 ## 18. Deployment (Rozi's server)
 
 - Same code, `uv sync --frozen --no-dev`, then `chainlit run app.py --host 127.0.0.1 --port 8020 --root-path /reservation` as a systemd **user** service (no sudo on the server).
 - The server is on a home network behind NAT, so HTTPS comes from **Tailscale Funnel** (public `*.ts.net` URL, port 10000, path `/reservation`) instead of a domain + reverse proxy. Steps: `deploy/README.md`.
-- The server has its own `.env` with a separate DeepSeek key and a small prepaid balance; `LANGSMITH_TRACING=false`.
+- The server has its own `.env` with a separate DeepSeek key and a small prepaid balance, a LangSmith key, `CHAINLIT_AUTH_SECRET` and the demo passwords. LangSmith traces there are always redacted (§15).
 - SQLite files live in `data/` on the server. No backup (synthetic data); the reset command is the recovery.
-- Reviewers only need the link: pick `token-A` or `token-B`, type a `sessionId`, chat. The demo fault setting lets them try the unknown-write path.
+- Reviewers only need the link and a demo login: `guest-a` (tenant A) or `guest-b` (tenant B), optionally a `sessionId`, then chat. The demo fault setting lets them try the unknown-write path.
 
 ## 19. Changes from the HTML design
 

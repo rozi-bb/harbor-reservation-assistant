@@ -20,7 +20,8 @@ Konteks proyek untuk Claude/agent. Baca ini dulu sebelum mulai kerja.
 - Penyimpangan dari brief (brief minta fake model deterministik) dicatat jujur di README sebagai trade-off yang disengaja.
 
 ## Stack
-- UI: Chainlit (input token + sessionId)
+- UI: Chainlit (login demo per tenant: guest-a / guest-b, plus sessionId)
+- Tracing & eval: LangSmith (lokal lengkap; server di-redact, tanpa teks tamu)
 - Orkestrator: LangGraph, satu StateGraph, checkpoint `thread_id = tenant:sessionId`
 - LLM: DeepSeek (hanya mengusulkan; gerbang validasi di kode yang memutuskan)
 - Retrieval: BM25 lokal, filter tenant + venue

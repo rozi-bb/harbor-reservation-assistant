@@ -8,9 +8,11 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=%h/projects/active/harbor-reservation-assistant
-# Unit values win over .env (load_dotenv does not override), so tracing stays off
-# even if the server .env says otherwise: traces would contain full conversations.
-Environment=LANGSMITH_TRACING=false
+# Unit values win over .env (load_dotenv does not override). LangSmith tracing is
+# switched on in .env (LANGSMITH_TRACING + LANGSMITH_API_KEY); whatever .env says,
+# every trace is redacted here: structure and numbers stay, guest text does not.
+Environment=LANGSMITH_REDACT=true
+Environment=LANGSMITH_PROJECT=reservation-assistant-prod
 Environment=PYTHONUNBUFFERED=1
 ExecStart=%h/.local/bin/uv run --frozen --no-dev chainlit run app.py --host 127.0.0.1 --port 8020 --root-path /reservation --headless
 Restart=on-failure
