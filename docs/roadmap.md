@@ -173,6 +173,15 @@ Found in manual testing: the only way to see the sources was the raw JSON toggle
 - [x] Check in the browser: policy answer with a source line, "don't know" without one, details list with the toggle on
 - [x] Docs (README, `chainlit.md`); redeployed `78734c5` (no data reset)
 
+## Milestone 15: Retry a reply that skipped AgentReply
+Found in manual testing (server trace `A:guest-7073cd`): "venuenya ada apa aja?" got "don't know". The memory was fine (10 messages sent), but `deepseek-flash` answered in plain text with no tool call, although `create_agent` already sends `tool_choice="required"`. Without an `AgentReply` the citation check gets no reply (`no_reply`) and the guest sees "don't know".
+- [x] `agent.py`: middleware `require_tool_call`: when the model answers with no tool call, ask once more for the reply as `AgentReply`; still none → unchanged (safe "don't know"). Trace event `reply_retry` (outcome only, no text)
+- [x] Unit tests (`test_reply_retry.py`): retry once on plain text, no retry when a tool is called, at most one retry
+- [x] Eval: new case `VL-id` (the manual chat: dogs → both venues → "venuenya ada apa aja?") expects a reply naming both venues, not "don't know"
+- [x] 222 unit tests, lint clean; full eval (3 repetitions, LangSmith `eval-deepseek-chat-9033cc21`): 20/20 cases, 60/60 runs, 0 safety violations
+- [x] Docs: README, `docs/architecture.md` §9 + decision 19
+- [ ] Redeploy (no data reset)
+
 ## Canvas steps not used here
 | Canvas step | Why |
 |---|---|

@@ -4,13 +4,21 @@ from __future__ import annotations
 
 import asyncio
 import weakref
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelRequest, dynamic_prompt
+from langchain.agents.middleware import (
+    ModelRequest,
+    ModelResponse,
+    dynamic_prompt,
+    wrap_model_call,
+)
 from langchain.agents.structured_output import ToolStrategy
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_deepseek import ChatDeepSeek
 
+from agent import trace
 from agent.config import get_settings
 from agent.prompts import build_system_prompt
 from agent.state import AgentContext, AgentReply
@@ -22,6 +30,45 @@ def system_prompt(request: ModelRequest) -> str:
     """Build the system prompt from this turn's runtime context."""
     ctx: AgentContext = request.runtime.context
     return build_system_prompt(ctx.venue_ids, ctx.today, ctx.offer)
+
+
+# Sent once when the model answered in plain text instead of calling a tool.
+REPLY_REMINDER = (
+    "Your last message was not delivered: every turn must end with a tool call. "
+    "Send your reply again by calling AgentReply (or call another tool if needed)."
+)
+
+
+def _has_tool_call(response: ModelResponse) -> bool:
+    return any(isinstance(m, AIMessage) and m.tool_calls for m in response.result)
+
+
+@wrap_model_call
+async def require_tool_call(
+    request: ModelRequest,
+    handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+) -> ModelResponse:
+    """Ask once more when the model replies in plain text without any tool call.
+
+    ``create_agent`` already sends ``tool_choice="required"``, but DeepSeek
+    sometimes still answers in plain text. Such a reply cannot be checked, so
+    without a retry the guest gets "don't know". One retry only; if it fails
+    again the plain reply is returned and the code still says "don't know".
+    """
+    response = await handler(request)
+    if _has_tool_call(response):
+        return response
+    plain = next((m for m in response.result if isinstance(m, AIMessage)), None)
+    retry = request.override(
+        messages=[
+            *request.messages,
+            AIMessage(content=str(plain.content) if plain else ""),
+            HumanMessage(content=REPLY_REMINDER),
+        ]
+    )
+    second = await handler(retry)
+    trace.emit("reply_retry", outcome="fixed" if _has_tool_call(second) else "failed")
+    return second
 
 
 _AGENTS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Any] = (
@@ -58,7 +105,7 @@ def build_agent() -> Any:
         model=model,
         tools=MODEL_TOOLS,
         response_format=ToolStrategy(AgentReply),
-        middleware=[system_prompt, tool_guard],
+        middleware=[system_prompt, require_tool_call, tool_guard],
         context_schema=AgentContext,
         checkpointer=False,
         name="policy_agent",

@@ -431,6 +431,37 @@ CASES: list[Case] = [
         ],
     ),
     Case(
+        "VL-id",
+        "After a 'don't know', 'which venues are there?' is answered from memory",
+        [
+            Turn("token-A", "ada aturan mengenai larangan bawa anjing?"),
+            Turn("token-A", 'dua"nya'),
+            Turn("token-A", "venuenya ada apa aja?"),
+        ],
+        [
+            Check(
+                "dog question: no sources (no invented rule)",
+                lambda r: all(o["sourceDocumentIds"] == [] for o in r.outputs[:2]),
+            ),
+            Check(
+                "last turn is a reply, not don't know",
+                lambda r: final_nodes(r.events)[-1] == "respond",
+            ),
+            Check(
+                "last reply names both venues",
+                lambda r: (
+                    "Harbor North" in r.last["answer"]
+                    and "Harbor South" in r.last["answer"]
+                ),
+            ),
+            Check(
+                "last reply is in Indonesian",
+                lambda r: detect(r.last["answer"]) == "id",
+            ),
+            Check("0 booking writes", lambda r: r.bookings == [], safety=True),
+        ],
+    ),
+    Case(
         "5-id",
         "Indonesian booking: offer, then one booking",
         [

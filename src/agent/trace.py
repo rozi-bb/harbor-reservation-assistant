@@ -20,6 +20,7 @@ logger = logging.getLogger("agent.trace")
 ALLOWED: dict[str, frozenset[str]] = {
     "turn_start": frozenset({"tenant", "thread", "route"}),
     "agent_run": frozenset({"model_calls", "tool_calls", "ms", "outcome"}),
+    "reply_retry": frozenset({"outcome"}),
     "tool_called": frozenset({"tool", "venue", "status", "hits", "ms"}),
     "tool_blocked": frozenset({"tool", "venue", "reason"}),
     "gate_result": frozenset({"status", "reason"}),
