@@ -3,8 +3,12 @@
 Konteks proyek untuk Claude/agent. Baca ini dulu sebelum mulai kerja.
 
 ## Sumber utama
+- Aturan kerja repo (perintah, rules, workflow): @AGENTS.md
 - Brief tes: `02-ai-engineer-brief.md` (versi Indonesia: `02-ai-engineer-brief.id.md`)
-- Desain arsitektur: `docs/desain-asisten-reservasi.html`
+- PRD: `docs/prd.md` · Arsitektur (sumber kebenaran desain): `docs/architecture.md` · Task: `docs/roadmap.md`
+- Visual desain (versi Indonesia, nama node lama): `docs/desain-asisten-reservasi.html`
+- Docs, kode, dan commit ditulis bahasa Inggris; ngobrol dengan Rozi tetap bahasa Indonesia.
+- Package manager: uv (`uv sync`, lockfile `uv.lock`).
 
 ## Keputusan yang sudah final (jangan diusulkan ulang)
 - **Pakai LLM asli (DeepSeek), tanpa fake model.** API key milik Rozi. Jangan sarankan fake model / mock LLM lagi.

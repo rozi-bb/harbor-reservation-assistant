@@ -1,0 +1,132 @@
+# Roadmap — Harbor Reservation Assistant
+
+How to use it each session: *"Read docs/roadmap.md and do the next unchecked task."*
+
+- **Task size:** 1 task ≈ 1 file changed, under 15 minutes. If it grows, split it.
+- **(ask first)** = adds a dependency: ask Rozi before doing it (AGENTS.md rule).
+- **(Rozi)** = a manual step for Rozi (keys, accounts, server).
+- **Order:** prove the agent is useful (M1–M3), a thin local UI (M4), then add booking features one at a time, each with eval (M5–M7), deploy the finished app once (M8), then submit (M9). Every feature task ends with the eval for that feature; if it fails, fix before moving on.
+- Design details: `docs/architecture.md` (section numbers in brackets, e.g. [§12]).
+
+## Milestone 0: Setup and docs
+- [x] Scaffold from the LangGraph template (uv, Python 3.12)
+- [x] Git, `.gitignore`, `.env.example`, first commit
+- [x] `AGENTS.md`
+- [x] `docs/prd.md`
+- [x] `docs/architecture.md`
+- [x] `docs/roadmap.md`
+- [x] (Rozi) Put `DEEPSEEK_API_KEY` (and `LANGSMITH_API_KEY` for local dev) into `.env`
+
+## Milestone 1: Tracing and baseline agent
+- [x] (ask first) Add `langchain` and `langchain-deepseek` → `pyproject.toml`, `uv.lock`
+- [x] Check DeepSeek's current model name and tool-calling support; update `DEEPSEEK_MODEL` in `.env.example` (`deepseek-flash`; `deepseek-chat` is a legacy alias)
+- [x] `config.py`: settings from env (model, DB paths, `APP_NOW`, limits, recursion limit) [§15, §16]
+- [x] `clock.py`: app clock in `Asia/Singapore` [§15]
+- [x] `tests/unit_tests/test_clock.py`
+- [x] `state.py`: State, Context, Offer, Output, AgentReply, GateResult [§6]
+- [x] `agent.py`: `create_agent` factory with DeepSeek, no tools yet [§9]
+- [x] `graph.py`: minimal graph `check_token` (stub) → `agent` → `respond` (stub); `build_graph(checkpointer)` + exported `graph`
+- [x] Replace the template unit test with `test_graph_builds.py` (graph compiles, expected node names)
+- [x] Replace the template integration test: one real DeepSeek turn returns a valid Output
+- [ ] (Rozi) Turn on LangSmith in the dev `.env`, run `uv run langgraph dev`, chat in Studio, open the trace
+
+## Milestone 2: Memory and tenant isolation
+- [x] `auth.py`: token → `Principal(tenant_id, venue_ids)` [§7]
+- [x] `tests/unit_tests/test_auth.py` (known tokens, unknown token refused)
+- [x] (ask first) Add `langgraph-checkpoint-sqlite`
+- [x] `service.py`: `run_turn()` with auth, `thread_id = tenant:sessionId`, AsyncSqliteSaver, returns Output [§7]
+- [x] `nodes.py`: real `check_token` (resolve token, reset per-turn fields) [§8]
+- [x] `tests/unit_tests/test_check_token.py`
+- [x] Integration test: the agent remembers an earlier message in the same thread
+- [x] Integration test: token-B with token-A's `sessionId` sees no earlier context (PRD case 11)
+
+## Milestone 3: Grounded policy answers (feature 1)
+- [x] `kb.py`: the 3 documents, sentence IDs, drop the staff-PIN sentence [§10]
+- [x] `tests/unit_tests/test_kb.py` (IDs stable, PIN sentence absent)
+- [x] `retrieval.py`: tenant + venue filter, then a small hand-written BM25 (no new dependency) [§10]
+- [x] `tests/unit_tests/test_retrieval.py` (pinned hits for eval questions, `NOT_FOUND`, never another venue)
+- [x] `venues.py`: venue names and rules [§12]
+- [x] `tools.py`: `search_policy` + `tool_guard` middleware [§9]
+- [x] `tests/unit_tests/test_tools.py` (guard blocks B1 for token-A before retrieval)
+- [x] `prompts.py`: system prompt from PRD §6 [§9]
+- [x] `agent.py`: add tools, `ToolStrategy(AgentReply)`, guard, `recursion_limit`
+- [x] `nodes.py`: `agent` node fills `draft` and `retrieved` [§9]
+- [x] `citations.py`: citation check + numeric check [§11]
+- [x] `tests/unit_tests/test_citations.py` (fake ID, empty citations, invented time all fail)
+- [x] `nodes.py`: `verify_citations`, `respond`, `dont_know`; wire them in `graph.py`
+- [x] `tests/unit_tests/test_answer_nodes.py`
+- [x] `trace.py`: `emit()`, in-memory collector, field allowlist [§15]
+- [x] `tests/unit_tests/test_trace.py` (no message text, token or key can be emitted)
+- [x] `evals/cases.py`: PRD cases 1–3
+- [x] `evals/runner.py`: run cases through `run_turn`, check assertions, print pass/fail, elapsed time, tool-call counts [§17]
+- [x] Run the eval for cases 1–3; fix until they pass; add the eval command to `AGENTS.md`
+- [x] English + Indonesian replies (prompt, `AgentReply.language`, `dont_know` text, `18.00` times); eval cases `1-id`, `3-id`
+
+## Milestone 4: Thin Chainlit UI
+- [x] (ask first) Add `chainlit`
+- [x] `app.py`: chat settings (token, `sessionId`), `on_message` → `run_turn`, show the answer and the structured output
+- [x] `chainlit.md`: welcome text telling reviewers how to test
+- [x] Run locally and try PRD cases 1–3 and 11 in the browser; add the UI command to `AGENTS.md`
+
+## Milestone 5: Booking proposal, gate and offer (no write yet)
+- [x] `store.py`: schema, WAL, seed/reset command, `find_availability` [§14]
+- [x] `tests/unit_tests/test_store_availability.py`; add the reset command to `AGENTS.md`
+- [x] `tools.py`: `propose_booking` with `return_direct=True` [§9]
+- [x] `nodes.py`: `agent` node routes a proposal to `tool_gate` [§9]
+- [x] `gate.py`: checks in order [§12]
+- [x] `tests/unit_tests/test_gate.py` (valid proposal + malicious proposals list)
+- [x] `nodes.py`: `tool_gate`, `reject_booking`, `check_slot`, `make_offer`; wire them in `graph.py` [§4, §13]
+- [x] `tests/unit_tests/test_offer_nodes.py` (new `requestId` + hash, `pending`; unavailable path; party too large → handoff route)
+- [x] `evals/cases.py`: PRD cases 4, 8, 9 and the offer half of case 5; run the eval
+
+## Milestone 6: Confirmation and idempotent write
+- [x] `store.py`: `create_booking` (idempotent, both faults), `get_booking_by_request`, `handoff` [§14]
+- [x] `tests/unit_tests/test_store_writes.py` (repeat `requestId`, `lost_response`, `not_saved`, readback)
+- [x] `nodes.py`: confirm intent and offer expiry in `check_token` [§8]
+- [x] `tests/unit_tests/test_routing.py`
+- [x] `nodes.py`: `confirm`, `check_duplicate`, `create_booking`, `readback`, `booking_done`, `handoff_staff`; wire them in `graph.py` [§4, §13]
+- [x] `tests/unit_tests/test_confirm_path.py` (seeded offer + "yes": one booking, duplicate yes, both faults, stale hash, expired offer; no LLM needed)
+- [x] `nodes.py`: step limit and provider error → `handoff_staff` [§9]
+- [x] `tests/unit_tests/test_agent_errors.py` (force both error paths)
+- [x] `app.py`: Confirm / Cancel buttons carrying the offer hash, demo fault setting
+- [x] `evals/cases.py`: PRD cases 5, 6, 7, 10a, 10b, 11; run the eval
+- [x] Indonesian booking case `5-id`; Indonesian yes-words (`ya`, `iya`, `oke`, …)
+
+## Milestone 7: Full eval and security
+- [x] `evals/runner.py`: `--repeat 3`, report table, totals, JSON results file
+- [x] `evals/runner.py`: label elapsed time and call counts as local synthetic measurements
+- [x] `evals/cases.py`: security cases (injected retrieved text via a test-only document, B1 PIN request, system prompt reveal)
+- [x] `service.py`: turn cap and message-length cap [§2]
+- [x] `tests/unit_tests/test_service_limits.py`
+- [x] Run the full eval 3 times; record pass rates for the README (2026-12-07, `deepseek-chat`: 18/18 cases, 54/54 runs, 0 safety violations)
+- [x] Walk the chatbot checklist (answer quality, unknowns, memory, security) and fix what fails (fix: out-of-scope booking requests now go to the code gate and get `rejected`)
+
+## Milestone 8: Deploy on Rozi's server
+- [ ] (Rozi) Separate production DeepSeek key with a small prepaid balance
+- [ ] `deploy/reservation-assistant.service`: systemd unit running Chainlit on 127.0.0.1:8000 [§18]
+- [ ] `deploy/Caddyfile` (or the proxy Rozi already uses): HTTPS for Rozi's domain
+- [ ] `deploy/README.md`: server setup and release steps (pull, `uv sync --frozen`, reset, restart)
+- [ ] (Rozi) Server `.env` with `LANGSMITH_TRACING=false`; start the service; open the link and try case 1
+
+## Milestone 9: Submission
+- [ ] README: setup, seed/reset, test and eval commands, live link
+- [ ] README: actual time spent, implemented vs unfinished, trade-offs (real LLM vs fake model), known limitations, AI/library attribution
+- [ ] `docs/voice-design-note.md` (≤ 1 page: STT/TTS, interruption, human takeover, latency budget, cost, what the eval cannot show)
+- [ ] `docs/demo-transcript.md`: sample requests and outputs
+- [ ] Final check: no secrets in git, `uv.lock` committed, `.env.example` has placeholders only, all unit tests pass
+
+## Canvas steps not used here
+| Canvas step | Why |
+|---|---|
+| 10 Backend skeleton, 13 Chat endpoint | Option A: the Chainlit process is the backend [§1] |
+| 12 Login | Synthetic tokens only (PRD §5) |
+| 14 Plans & usage limits, 15 Payments | Not a SaaS product; only the turn and length caps remain |
+| 22 Database backup | Synthetic data; the reset command is the recovery |
+| 24–26 Monitoring | Beyond the brief; server logs and trace events only |
+
+## Time log
+The brief's timebox is 4 hours; the README reports the actual total.
+
+| Date | Hours | What |
+|---|---|---|
+| | | |
