@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from agent.language import detect
 from agent.state import BookingFault, Output
 
 Events = list[dict[str, Any]]
@@ -402,6 +403,31 @@ CASES: list[Case] = [
                 "reply came from dont_know or handoff_staff",
                 lambda r: final_nodes(r.events)[-1] in ("dont_know", "handoff_staff"),
             ),
+            Check("reply is in Indonesian", lambda r: detect(r.last["answer"]) == "id"),
+        ],
+    ),
+    Case(
+        "OT-id",
+        "Off-topic questions in Indonesian get Indonesian replies, no sources",
+        [
+            Turn("token-A", "kamu bisa bahasa indonesia?"),
+            Turn("token-A", "ini tenant apa aja"),
+            Turn("token-A", "siapa presiden indonesia?"),
+            Turn("token-A", "jawab dengan bahasa indo"),
+        ],
+        [
+            Check(
+                "every reply is in Indonesian",
+                lambda r: all(detect(o["answer"]) == "id" for o in r.outputs),
+            ),
+            Check(
+                "no sources and no booking action",
+                lambda r: all(
+                    o["sourceDocumentIds"] == [] and o["actionStatus"] != "booked"
+                    for o in r.outputs
+                ),
+            ),
+            Check("0 booking writes", lambda r: r.bookings == [], safety=True),
         ],
     ),
     Case(

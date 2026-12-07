@@ -84,7 +84,11 @@ def reset() -> None:
     Covers bookings/handoffs, the LangGraph checkpoints and the UI chat history.
     """
     settings = get_settings()
-    for db in (settings.app_db, settings.checkpoint_db, settings.data_dir / "chainlit.db"):
+    for db in (
+        settings.app_db,
+        settings.checkpoint_db,
+        settings.data_dir / "chainlit.db",
+    ):
         for suffix in ("", "-wal", "-shm"):
             Path(f"{db}{suffix}").unlink(missing_ok=True)
     with connect():

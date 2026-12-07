@@ -300,6 +300,7 @@ src/agent/
   citations.py         citation + numeric check
   gate.py              booking proposal validation
   replies.py           code-written guest replies (booking, handoff, don't know), en + id
+  language.py          reply language from the guest's own words (en / id)
   nodes.py             one function per graph node
   graph.py             build_graph(checkpointer); `graph` for Studio
   trace.py             minimal trace events

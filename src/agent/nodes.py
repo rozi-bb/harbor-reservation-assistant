@@ -19,6 +19,7 @@ from agent.auth import AuthError, resolve_token
 from agent.citations import check_reply
 from agent.config import get_settings
 from agent.gate import PROPOSAL_TOOL, check_proposal
+from agent.language import guest_language
 from agent.state import AgentContext, Context, Offer, Output, State
 from agent.venues import venue_name
 
@@ -221,11 +222,17 @@ async def agent(state: State) -> dict[str, Any]:
         )
     except GraphRecursionError:
         trace.emit("agent_run", ms=_ms(start), outcome="step_limit")
-        return {"handoff_reason": "agent_step_limit"}
+        return {
+            "handoff_reason": "agent_step_limit",
+            "language": guest_language(_guest_texts(state)),
+        }
     except Exception as exc:  # provider error, timeout, bad response
         logger.error("agent failed: %s", type(exc).__name__)
         trace.emit("agent_run", ms=_ms(start), outcome="llm_error")
-        return {"handoff_reason": "llm_unavailable"}
+        return {
+            "handoff_reason": "llm_unavailable",
+            "language": guest_language(_guest_texts(state)),
+        }
 
     new_messages = result["messages"][len(history) :]
     retrieved: dict[str, str] = {}
@@ -239,9 +246,12 @@ async def agent(state: State) -> dict[str, Any]:
     proposal = _proposal_from(new_messages)
     reply = None if proposal else result.get("structured_response")
     draft = reply.model_dump() if reply is not None else None
-    language = (proposal or {}).get("args", {}).get("language") or (draft or {}).get(
-        "language", "en"
+    # Code-written replies follow the guest's own words; the LLM's label is
+    # only the fallback for messages with no clear language ("yes", "Sam").
+    llm_label = (proposal or {}).get("args", {}).get("language") or (draft or {}).get(
+        "language"
     )
+    language = guest_language(_guest_texts(state), fallback=llm_label)
     trace.emit(
         "agent_run",
         model_calls=len(ai_messages),
@@ -253,7 +263,7 @@ async def agent(state: State) -> dict[str, Any]:
         "proposal": proposal,
         "draft": draft,
         "retrieved": retrieved,
-        "language": language if language in ("en", "id") else "en",
+        "language": language,
     }
 
 
@@ -310,9 +320,10 @@ def respond(state: State) -> dict[str, Any]:
 
 
 def dont_know(state: State) -> dict[str, Any]:
-    """Say the knowledge base does not cover it, in the reply's language. No sources."""
-    language = (state.get("draft") or {}).get("language", "en")
-    return _finish(_output(replies.dont_know(language), "none"), "dont_know")
+    """Say the knowledge base does not cover it, in the guest's language. No sources."""
+    return _finish(
+        _output(replies.dont_know(state.get("language", "en")), "none"), "dont_know"
+    )
 
 
 # --- booking: proposal -> offer --------------------------------------------

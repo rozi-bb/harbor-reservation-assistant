@@ -1,13 +1,16 @@
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from agent.nodes import (
     DONT_KNOW_ANSWER,
     DONT_KNOW_ANSWERS,
+    agent,
     dont_know,
     respond,
     route_after_verify,
     verify_citations,
 )
+from agent.state import AgentReply
 
 BASE = {
     "messages": [HumanMessage("What time is dinner at Harbor North?")],
@@ -57,16 +60,44 @@ def test_clarify_sets_needs_info() -> None:
     assert out["output"]["actionStatus"] == "needs_info"
 
 
-def test_dont_know_follows_reply_language() -> None:
-    out = run_answer_path(
-        {
-            "kind": "cannot_answer",
-            "answer": "Tidak tahu.",
-            "citations": [],
-            "language": "id",
-        }
+def test_dont_know_uses_the_turn_language() -> None:
+    state = {
+        **BASE,
+        "draft": {"kind": "cannot_answer", "answer": "x", "citations": []},
+        "language": "id",
+    }
+    assert dont_know(state)["output"]["answer"] == DONT_KNOW_ANSWERS["id"]
+    assert (
+        dont_know({**state, "language": "en"})["output"]["answer"]
+        == (DONT_KNOW_ANSWERS["en"])
     )
-    assert out["output"]["answer"] == DONT_KNOW_ANSWERS["id"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "message",
+    [
+        "ini tenant apa aja",
+        "siapa presiden indonesia?",
+        "jawab dengan bahasa indo",
+        "Boleh bawa anjing ke Harbor North?",
+    ],
+)
+async def test_indonesian_guest_gets_indonesian_dont_know_even_if_llm_says_en(
+    fake_agent, message: str
+) -> None:
+    """The LLM labels its reply "en" (the default); the guest wrote Indonesian."""
+    fake_agent.reply = AgentReply(kind="cannot_answer", answer="Sorry.", language="en")
+    state = {
+        "messages": [HumanMessage(message)],
+        "tenant_id": "A",
+        "venue_ids": ["A1", "A2"],
+    }
+    state.update(await agent(state))
+    assert state["language"] == "id"
+    state.update(verify_citations(state))
+    assert route_after_verify(state) == "dont_know"
+    assert dont_know(state)["output"]["answer"] == DONT_KNOW_ANSWERS["id"]
 
 
 def test_missing_draft_goes_to_dont_know() -> None:

@@ -1,4 +1,5 @@
 import pytest
+from langchain_core.messages import HumanMessage
 from langgraph.errors import GraphRecursionError
 
 from agent import nodes, store
@@ -18,15 +19,22 @@ STATE = {"messages": [], "tenant_id": "A", "venue_ids": ["A1", "A2"]}
 async def test_step_limit_routes_to_handoff(fake_agent) -> None:
     fake_agent.error = GraphRecursionError("too many steps")
     update = await nodes.agent(STATE)
-    assert update == {"handoff_reason": "agent_step_limit"}
+    assert update == {"handoff_reason": "agent_step_limit", "language": "en"}
     assert nodes.route_after_agent(update) == "handoff_staff"
 
 
 async def test_provider_error_routes_to_handoff(fake_agent) -> None:
     fake_agent.error = TimeoutError("provider timeout")
     update = await nodes.agent(STATE)
-    assert update == {"handoff_reason": "llm_unavailable"}
+    assert update == {"handoff_reason": "llm_unavailable", "language": "en"}
     assert nodes.route_after_agent(update) == "handoff_staff"
+
+
+async def test_error_handoff_follows_guest_language(fake_agent) -> None:
+    fake_agent.error = TimeoutError("provider timeout")
+    state = {**STATE, "messages": [HumanMessage("Jam berapa makan malam di sana?")]}
+    update = await nodes.agent(state)
+    assert update["language"] == "id"
 
 
 @pytest.mark.parametrize(

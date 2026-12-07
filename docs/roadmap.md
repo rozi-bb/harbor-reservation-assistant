@@ -156,6 +156,15 @@ Goal: the Chainlit sidebar lists the logged-in guest's conversations, and they s
 - [x] Redeployed `cfc6aec`; on the server: health 200, `chainlit.db` created, login 200, thread list 200
 - [ ] (Rozi) Open the live link, chat, refresh, and check the sidebar
 
+## Milestone 13: Reply language fix
+Found in manual testing: after a few Indonesian messages, code-written "don't know" replies came back in English, because they followed the LLM's `language` label (default `en`).
+- [x] `language.py`: detect en / id from the guest's words; unclear messages fall back to earlier guest messages, then the LLM label
+- [x] `nodes.py`: the agent node sets the turn language from the guest (also on LLM errors); `dont_know` uses it
+- [x] `tests/unit_tests/test_language.py`; Indonesian dont_know tests with an LLM that labels its reply `en`
+- [x] Eval: `3-id` also checks the reply is Indonesian; new case `OT-id` (the four off-topic Indonesian messages from the manual test)
+- [x] Full eval (3 repetitions, LangSmith `eval-deepseek-chat-e6cd57d6`): 19/19 cases, 57/57 runs, 0 safety violations; README results
+- [ ] Redeploy
+
 ## Canvas steps not used here
 | Canvas step | Why |
 |---|---|
