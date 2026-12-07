@@ -127,7 +127,8 @@ Goal: use the LangSmith ecosystem for tracing (dev), evaluation (experiments) an
 - [x] `evals/runner.py --langsmith`: run the dataset with `aevaluate`; code evaluators reuse the existing assertions (safety checks, `actionStatus`, sources, DB rows, tool-call counts); local JSON stays
 - [x] Run the full eval (3 repetitions) as a LangSmith experiment; record the experiment link and pass rates in the README (2026-12-07: `eval-deepseek-chat-2c024f56`, 18/18 cases, 54/54 runs, 0 safety violations)
 - [x] Server monitoring: `observability.py` redacts every trace when `LANGSMITH_REDACT=true` (strings out, numbers and status fields kept, so token counts stay); unit file forces it, project `reservation-assistant-prod`; `deploy/README.md` (checked end to end: guest name absent, token counts present)
-- [ ] (Rozi) Server `.env`: LangSmith key; redeploy; check latency, errors and token cost in the project's Monitor tab
+- [x] Server `.env`: LangSmith key (Rozi), `LANGSMITH_TRACING=true`; redeployed `6b17f8c`; a test turn reached `reservation-assistant-prod` with token counts and no guest text
+- [ ] (Rozi) Look at latency, errors and token cost in the LangSmith Monitor tab of `reservation-assistant-prod`
 - [x] Docs: `docs/architecture.md` §15/§17, README (tracing, eval, monitoring), `AGENTS.md` commands
 
 ## Milestone 11: Login per tenant
@@ -139,7 +140,8 @@ Goal: the tenant comes from an authenticated login, not a token picked in the UI
 - [x] Local `.env`: `CHAINLIT_AUTH_SECRET` and demo passwords (generated locally, test values)
 - [x] Run locally: log in as A and as B (wrong password refused); booking as A, then case 11 as B; all unit tests pass
 - [x] Docs: README live-demo line (demo logins), `chainlit.md`, `docs/architecture.md` §7, `docs/prd.md` §5
-- [ ] (Rozi) Server `.env`: same variables; redeploy; log in on the live link and try case 1
+- [x] Server `.env`: `CHAINLIT_AUTH_SECRET` and demo passwords (generated on the server); redeployed; logins checked (both accounts 200; wrong, swapped and unknown 401)
+- [ ] (Rozi) Log in on the live link and try case 1; send the demo passwords to the reviewers
 
 ## Canvas steps not used here
 | Canvas step | Why |
